@@ -88,8 +88,10 @@ public final class Settings {
     private static void setContentScale(Context c, String key, float scale) {
         prefs(c).edit().putFloat(key, Math.max(0.60f, Math.min(1.60f, scale))).apply();
     }
-    public static float iconScale(Context c) { return contentScale(c, "content_icon_scale"); }
-    public static void setIconScale(Context c, float v) { setContentScale(c, "content_icon_scale", v); }
+    public static float appIconScale(Context c) { return contentScale(c, "content_icon_scale"); }
+    public static void setAppIconScale(Context c, float v) { setContentScale(c, "content_icon_scale", v); }
+    public static float controlScale(Context c) { return contentScale(c, "content_control_scale"); }
+    public static void setControlScale(Context c, float v) { setContentScale(c, "content_control_scale", v); }
     public static float clockTextScale(Context c) { return contentScale(c, "content_clock_text_scale"); }
     public static void setClockTextScale(Context c, float v) { setContentScale(c, "content_clock_text_scale", v); }
     public static float batteryTextScale(Context c) { return contentScale(c, "content_battery_text_scale"); }

@@ -292,12 +292,13 @@ public final class MainActivity extends Activity {
     private void contentSizeCard() {
         LinearLayout c = section("Icon & text sizes");
         c.addView(Ui.body(this, "Adjust individual contents without resizing their widget blocks. 100% is the default size."));
-        addContentSize(c, "Icons & buttons", Settings.iconScale(this), Settings::setIconScale);
+        addContentSize(c, "App Icons", Settings.appIconScale(this), Settings::setAppIconScale);
+        addContentSize(c, "QS & Buttons", Settings.controlScale(this), Settings::setControlScale);
         addContentSize(c, "Clock", Settings.clockTextScale(this), Settings::setClockTextScale);
-        addContentSize(c, "Battery percentage", Settings.batteryTextScale(this), Settings::setBatteryTextScale);
-        addContentSize(c, "Notification text", Settings.notificationTextScale(this), Settings::setNotificationTextScale);
-        addContentSize(c, "Music title", Settings.musicTitleScale(this), Settings::setMusicTitleScale);
-        addContentSize(c, "Music artist", Settings.musicArtistScale(this), Settings::setMusicArtistScale);
+        addContentSize(c, "Battery Percentage", Settings.batteryTextScale(this), Settings::setBatteryTextScale);
+        addContentSize(c, "Notification", Settings.notificationTextScale(this), Settings::setNotificationTextScale);
+        addContentSize(c, "Music Title", Settings.musicTitleScale(this), Settings::setMusicTitleScale);
+        addContentSize(c, "Music Artist", Settings.musicArtistScale(this), Settings::setMusicArtistScale);
     }
 
     private interface ScaleSetter { void set(android.content.Context context, float value); }
@@ -733,15 +734,10 @@ public final class MainActivity extends Activity {
         rule.setBackgroundColor(Ui.RULE);
         content.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 1))));
         LinearLayout body = Ui.column(this);
-        body.setVisibility(advancedOpen ? View.VISIBLE : View.GONE);
-        TextView head = Ui.mono(this, (advancedOpen ? "−" : "+") + "   ADVANCED", 11, Ui.SUB);
+        body.setVisibility(View.VISIBLE);
+        TextView head = Ui.mono(this, "ADVANCED", 11, Ui.SUB);
         head.setLetterSpacing(0.18f);
         head.setPadding(0, Ui.dp(this, 20), 0, Ui.dp(this, 26));
-        head.setOnClickListener(v -> {
-            advancedOpen = !advancedOpen;
-            body.setVisibility(advancedOpen ? View.VISIBLE : View.GONE);
-            head.setText((advancedOpen ? "−" : "+") + "   ADVANCED");
-        });
         content.addView(head);
         content.addView(body);
 
@@ -780,11 +776,8 @@ public final class MainActivity extends Activity {
         LinearLayout priv = section("Privacy", body);
         priv.addView(Ui.body(this, "Kintline collects nothing. No accounts, analytics, ads or tracking, and no backups to "
                 + "the cloud. Notifications are shown on the strip and kept only in memory. Your pictures and videos "
-                + "stay in Kintline's own folder on this phone. The only connection it makes is to its own engine, "
-                + "inside the phone (127.0.0.1)."));
+                + "stay in Kintline's own folder on this phone."));
     }
-
-    private static boolean advancedOpen;
 
     // ---------------------------------------------------------------- state
 

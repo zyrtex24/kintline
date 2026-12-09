@@ -276,7 +276,8 @@ public final class PanelService extends Service implements EngineLink.Listener, 
         renderer.tiles = Settings.tiles(this);
         renderer.use24h = Settings.use24h(this);
         // Apply per-element sizes; block bounds and touch areas are intentionally untouched.
-        renderer.iconScale = Settings.iconScale(this);
+        renderer.appIconScale = Settings.appIconScale(this);
+        renderer.controlScale = Settings.controlScale(this);
         renderer.clockTextScale = Settings.clockTextScale(this);
         renderer.batteryTextScale = Settings.batteryTextScale(this);
         renderer.notificationTextScale = Settings.notificationTextScale(this);

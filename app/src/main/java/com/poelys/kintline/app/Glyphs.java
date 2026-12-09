@@ -38,23 +38,6 @@ final class Glyphs {
         }
     }
 
-    /** Short label under a quick-settings tile. */
-    static String tag(String id) {
-        switch (id) {
-            case "wifi": return "WIFI";
-            case "bluetooth": return "BT";
-            case "data": return "DATA";
-            case "airplane": return "FLIGHT";
-            case "location": return "GPS";
-            case "dnd": return "DND";
-            case "rotate": return "ROTATE";
-            case "saver": return "SAVER";
-            case "autobright": return "AUTO";
-            case "torch": return "LIGHT";
-            default: return id.toUpperCase();
-        }
-    }
-
     static void draw(Canvas c, String id, float cx, float cy, float s, int color, boolean active) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(color);
