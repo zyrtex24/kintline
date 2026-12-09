@@ -766,7 +766,7 @@ final class PanelRenderer {
         pressedDisc(c, r, hit);
         if (app.icon != null) {
             Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-            if (app.mono) p.setColorFilter(new PorterDuffColorFilter(down ? accent : FG, PorterDuff.Mode.SRC_IN));
+            if (app.mono) p.setColorFilter(new PorterDuffColorFilter(down ? accent : foregroundInk(), PorterDuff.Mode.SRC_IN));
             else p.setAlpha(down ? 255 : 215);
             float h = size / 2;
             c.drawBitmap(app.icon, null, new RectF(r.centerX() - h, r.centerY() - h, r.centerX() + h, r.centerY() + h), p);
