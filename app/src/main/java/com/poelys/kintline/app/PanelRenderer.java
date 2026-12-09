@@ -580,21 +580,21 @@ final class PanelRenderer {
         if (battery < 0) return;
         String label = (charging ? "+" : "") + battery + "%";
         if (!v) {
-            TextPaint tp = text(r.height() * 0.3f * batteryTextScale, midInk(), false);
+            TextPaint tp = text(r.height() * 0.2f * batteryTextScale, midInk(), false);
             tp.setTextAlign(Paint.Align.LEFT);
             c.drawText(label, r.left, r.centerY() + tp.getTextSize() * 0.35f, tp);
             return;
         }
         // A 2 x 5 grid of dots, bottom row first, then the number.
         float s = r.width(), pad = s * 0.12f, bp = batteryPitch(s);
-        /*int lit = Math.round(battery / 10f);
+        int lit = Math.round(battery / 10f);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         for (int i = 0; i < 10; i++) {
             int col = i % 5, row = 1 - i / 5;
             p.setColor(i < lit ? foregroundInk() : dimInk());
             c.drawCircle(r.left + pad + col * bp + bp / 2, r.top + row * bp + bp / 2, bp * 0.3f, p);
-        }*/
-        TextPaint bt = text(s * 0.25f * batteryTextScale, midInk(), false);
+        }
+        TextPaint bt = text(s * 0.15f * batteryTextScale, midInk(), false);
         c.drawText(label, r.centerX(), r.top + bp * 2.4f + bt.getTextSize(), bt);
     }
 
@@ -692,12 +692,12 @@ final class PanelRenderer {
                 p.setColor((accent & 0x00FFFFFF) | 0x33000000);
                 c.drawCircle(cr.centerX(), cr.centerY(), side * 0.42f, p);
             }
-            /*if (i == 1) {
+            if (i == 1) {
                 p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(Math.max(2f, side * 0.025f));
                 p.setColor(accent);
                 c.drawCircle(cr.centerX(), cr.centerY(), side * 0.36f, p);
-            }*/
+            }
             Glyphs.draw(c, glyphs[i], cr.centerX(), cr.centerY(), side * (i == 1 ? 0.3f : 0.32f) * iconScale,
                     i == 1 || down ? accent : foregroundInk(), i == 1);
             hits.add(new Hit(cr, ids[i]));
@@ -722,7 +722,7 @@ final class PanelRenderer {
             }
             float side = Math.min(cr.width(), cr.height());
             switch (kind) {
-                case "apps": app(c, apps.get(i), cr, side * 0.48f * iconScale); break;
+                case "apps": app(c, apps.get(i), cr, side * 0.58f * iconScale); break;
                 case "tiles": tile(c, tiles.get(i), cr); break;
                 default: button(c, buttons.get(i), cr, side * 0.42f);
             }
