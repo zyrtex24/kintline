@@ -85,7 +85,7 @@ final class PanelRenderer {
     /** A video plays under the panel (drawn by the engine): leave its area see-through, only darkened. */
     boolean videoUnder;
     // Per-element multipliers. They affect paint/glyph dimensions only, not block geometry.
-    float appIconScale = 1f, controlScale = 1f, clockTextScale = 1f, batteryTextScale = 1f;
+    float appIconScale = 1f, controlScale = 1f, clockTextScale = 1.1f, batteryTextScale = 1.1f;
     float notificationTextScale = 1f, musicTitleScale = 1f, musicArtistScale = 1f;
 
     final List<Hit> hits = new ArrayList<>();
@@ -386,7 +386,7 @@ final class PanelRenderer {
         float s = v ? a.width() : a.height();
         float start = v ? a.top + s * 0.3f : a.left + s * 0.4f;
         float end = v ? a.bottom - s * 0.08f : a.right - s * 0.2f;
-        float preferredGap = s * (v ? 0.25f : 0.31f);
+        float preferredGap = s * (v ? 0.25f : 0.3f);
         int n = blocks.size();
         float[] len = new float[n];
         float lists = 0, fixed = 0;
@@ -588,7 +588,7 @@ final class PanelRenderer {
     private void battery(Canvas c, RectF r, boolean v) {
         if (battery < 0) return;
         boolean low = lowBattery();
-        String label = (low ? "!" : charging ? "+" : "") + battery + "%";
+        String label = (low ? "! " : charging ? "+ " : "") + battery + "%";
         int color = charging ? 0xFF39FF5A : low ? 0xFFFF3B30 : accent;
         float size = (v ? r.width() * 0.15f : r.height() * 0.2f) * batteryTextScale;
         TextPaint tp = text(size, color, false);

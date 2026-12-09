@@ -292,14 +292,14 @@ public final class MainActivity extends Activity {
     private void contentSizeCard() {
         LinearLayout c = section("Icon & text sizes");
         c.addView(Ui.body(this, "Adjust individual contents. Containers grow only when larger icons need extra room. 100% is the default size."));
-        addContentSize(c, "App Icons", Settings.appIconScale(this), Settings::setAppIconScale);
-        addContentSize(c, "QS & Buttons", Settings.controlScale(this), Settings::setControlScale);
         Switch launcherIcons = Ui.toggle(this, "Use Launcher app icons", Settings.useLauncherAppIcons(this), conf.accent);
         launcherIcons.setOnCheckedChangeListener((view, enabled) -> {
             Settings.setUseLauncherAppIcons(this, enabled);
             PanelService.refresh(this);
         });
         c.addView(launcherIcons);
+        addContentSize(c, "App Icons", Settings.appIconScale(this), Settings::setAppIconScale);
+        addContentSize(c, "QS & Buttons", Settings.controlScale(this), Settings::setControlScale);
         addContentSize(c, "Clock", Settings.clockTextScale(this), Settings::setClockTextScale);
         addContentSize(c, "Battery Percentage", Settings.batteryTextScale(this), Settings::setBatteryTextScale);
         addContentSize(c, "Notification", Settings.notificationTextScale(this), Settings::setNotificationTextScale);
