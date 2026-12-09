@@ -32,6 +32,9 @@ public final class Settings {
             "torch", "playpause", "volup", "voldown", "lock"};
     private static final String DEFAULT_BUTTONS = "back,home,recents,notifications,torch,playpause,screenshot,lock";
 
+    /** Line green, paper white, signal orange, amber, ice blue, alarm red. */
+    public static final int[] ACCENTS = {0xFF39FF5A, 0xFFEDEDED, 0xFFFF6B1A, 0xFFFFC23D, 0xFF5CD6FF, 0xFFFF3B30};
+
     public static File dir(Context c) {
         File d = c.getExternalFilesDir(null);
         if (d == null) d = new File(Conf.DEFAULT_DIR);
