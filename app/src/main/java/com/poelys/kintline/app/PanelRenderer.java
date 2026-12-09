@@ -58,6 +58,7 @@ final class PanelRenderer {
         String pkg, label;
         Bitmap icon;
         boolean mono;
+        boolean launcher;
     }
 
     // Inputs.
@@ -196,8 +197,7 @@ final class PanelRenderer {
         if (v) a.offset(across, along);
         else a.offset(along, across);
 
-        int grey = (accent & 0x00FFFFFF) | 0x73000000, faint = (accent & 0x00FFFFFF) | 0x26000000;
-        int ink = dimmed(accent, 0.55f);
+        int grey = (accent & 0x00FFFFFF) | 0x73000000;
         boolean showDate = blocks.contains("date") || blocks.contains("clock");
         boolean showBattery = blocks.contains("battery") && battery >= 0;
         List<String> apps = blocks.contains("notifications") ? aodApps() : new ArrayList<>();
@@ -206,38 +206,34 @@ final class PanelRenderer {
 
         if (showDate) {
             TextPaint tp = text(s * (v ? 0.15f : 0.2f), grey, false);
+            tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
+            tp.setLetterSpacing(0f);
             String day = dayOfMonth();
             if (v) {
                 c.drawText(dayName(), mid, pos + tp.getTextSize(), tp);
                 pos += tp.getTextSize() * 1.6f;
-                float pitch = s * 0.5f / DotFont.cols(day);
-                DotFont.draw(c, day, mid - DotFont.cols(day) * pitch / 2, pos, pitch, ink, 0);
-                pos += pitch * DotFont.ROWS + s * 0.35f;
+                c.drawText(day, mid, pos + tp.getTextSize(), tp);
+                pos += tp.getTextSize() * 1.7f + s * 0.35f;
             } else {
                 tp.setTextAlign(Paint.Align.LEFT);
                 c.drawText(dayName(), pos, mid + tp.getTextSize() * 0.35f, tp);
                 pos += tp.measureText(dayName()) + s * 0.15f;
-                float pitch = s * 0.42f / DotFont.ROWS;
-                DotFont.draw(c, day, pos, mid - pitch * DotFont.ROWS / 2, pitch, ink, 0);
-                pos += DotFont.cols(day) * pitch + s * 0.4f;
+                c.drawText(day, pos, mid + tp.getTextSize() * 0.35f, tp);
+                pos += tp.measureText(day) + s * 0.4f;
             }
         }
         if (showBattery) {
-            // Five dots, a fifth of the charge each: whole steps, so the frozen picture stays right longer.
-            int lit = Math.round(battery / 20f);
-            float step = s * 0.12f, r = s * 0.03f;
-            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            for (int i = 0; i < 5; i++) {
-                p.setColor(i < lit ? (lowBattery() ? 0x99FF5A5A : grey) : faint);
-                float along5 = pos + step * i + step / 2;
-                if (v) c.drawCircle(mid - step * 2 + step * i, pos + r, r, p);
-                else c.drawCircle(along5, mid, r, p);
+            String label = (lowBattery() ? "!" : charging ? "+" : "") + battery + "%";
+            int batteryInk = charging ? 0xFF39FF5A : lowBattery() ? 0xFFFF3B30 : grey;
+            TextPaint tp = text(s * 0.14f, batteryInk, false);
+            if (v) {
+                c.drawText(label, mid, pos + tp.getTextSize(), tp);
+                pos += tp.getTextSize() * 1.8f + s * 0.35f;
+            } else {
+                tp.setTextAlign(Paint.Align.LEFT);
+                c.drawText(label, pos, mid + (tp.ascent() + tp.descent()) * -0.5f, tp);
+                pos += tp.measureText(label) + s * 0.4f;
             }
-            if (charging) {
-                TextPaint tp = text(s * 0.12f, grey, false);
-                if (v) c.drawText("+", mid, pos + r * 2 + tp.getTextSize() * 1.2f, tp);
-            }
-            pos += v ? s * 0.45f : step * 5 + s * 0.4f;
         }
         if (!apps.isEmpty()) {
             float ic = s * (v ? 0.26f : 0.32f), gap = s * (v ? 0.45f : 0.5f);
@@ -293,11 +289,6 @@ final class PanelRenderer {
 
     private static String dayOfMonth() {
         return String.format(Locale.US, "%02d", Calendar.getInstance().get(Calendar.DAY_OF_MONTH));
-    }
-
-    private static int dimmed(int color, float k) {
-        int r = Math.round(((color >> 16) & 0xFF) * k), g = Math.round(((color >> 8) & 0xFF) * k), b = Math.round((color & 0xFF) * k);
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
     /** Sets (or clears, with null) the background image file, how much to darken it and which part to show. */
@@ -395,7 +386,7 @@ final class PanelRenderer {
         float s = v ? a.width() : a.height();
         float start = v ? a.top + s * 0.3f : a.left + s * 0.4f;
         float end = v ? a.bottom - s * 0.08f : a.right - s * 0.2f;
-        float preferredGap = s * (v ? 0.28f : 0.34f);
+        float preferredGap = s * (v ? 0.25f : 0.31f);
         int n = blocks.size();
         float[] len = new float[n];
         float lists = 0, fixed = 0;
@@ -513,17 +504,26 @@ final class PanelRenderer {
                 TextPaint cp = text(s * (v ? 0.30f : 0.42f) * clockTextScale, accent, false);
                 return v ? cp.getTextSize() * 2.25f : cp.measureText("00:00") + s * 0.12f;
             }
-            case "date": return v ? s * 0.17f * 2.4f : text(s * 0.2f, midInk(), true).measureText("WWW 00");
-            case "battery": return v ? batteryPitch(s) * 2.4f + s * 0.15f * batteryTextScale * 1.45f
-                    : text(s * 0.2f * batteryTextScale, accent, false).measureText("+100%");
+            case "date": return v ? s * 0.17f * clockTextScale * 2.4f
+                    : text(s * 0.2f * clockTextScale, midInk(), false).measureText("WWW 00");
+            case "battery": return v ? s * 0.15f * batteryTextScale * 1.8f
+                    : text(s * 0.2f * batteryTextScale, accent, false).measureText("!100%");
             case "player": return v
                     ? s * 0.8f + s * 0.86f * 3 + s * 0.27f + s * 0.24f * (musicTitleScale + musicArtistScale)
                     : s * 0.85f + s * 0.9f * 3 + s * 0.3f + s * 0.24f * (musicTitleScale + musicArtistScale);
-            case "apps": return apps.size() * cell(id, s, v) * appIconScale;
-            case "tiles": return tiles.size() * cell(id, s, v) * controlScale;
-            case "buttons": return buttons.size() * cell(id, s, v) * controlScale;
+            case "apps": return apps.size() * contentCell(id, s, v, appIconScale);
+            case "tiles": return tiles.size() * contentCell(id, s, v, controlScale);
+            case "buttons": return buttons.size() * contentCell(id, s, v, controlScale);
             default: return 0; // messages and spaces only take what is left
         }
+    }
+
+    /** Base cells stay compact; they grow only when scaled artwork would exceed the safe inset. */
+    private static float contentCell(String kind, float s, boolean v, float scale) {
+        float base = cell(kind, s, v);
+        float glyphFraction = kind.equals("apps") ? 0.58f : kind.equals("tiles") ? 0.38f : 0.42f;
+        float safeFraction = 0.84f;
+        return Math.max(base, base * glyphFraction * scale / safeFraction);
     }
 
     private static float cell(String kind, float s, boolean v) {
@@ -532,10 +532,6 @@ final class PanelRenderer {
             case "tiles": return s;
             default: return s * (v ? 0.86f : 0.9f);
         }
-    }
-
-    private static float batteryPitch(float s) {
-        return (s - 2 * s * 0.12f) / 5f;
     }
 
     private void block(Canvas c, String id, RectF r, boolean v, float listScale) {
@@ -576,37 +572,32 @@ final class PanelRenderer {
         Calendar now = Calendar.getInstance();
         String day = String.format(Locale.getDefault(), "%ta", now).toUpperCase(Locale.getDefault());
         String date = String.format(Locale.US, "%02d", now.get(Calendar.DAY_OF_MONTH));
+        float size = (v ? r.width() * 0.17f : r.height() * 0.2f) * clockTextScale;
+        TextPaint tp = text(size, midInk(), false);
+        tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
+        tp.setLetterSpacing(0f);
         if (v) {
-            TextPaint tp = text(r.width() * 0.17f, midInk(), true);
             c.drawText(day, r.centerX(), r.top + tp.getTextSize(), tp);
             c.drawText(date, r.centerX(), r.top + tp.getTextSize() * 2.25f, tp);
         } else {
-            TextPaint tp = text(r.height() * 0.2f, midInk(), true);
             tp.setTextAlign(Paint.Align.LEFT);
-            c.drawText(day + " " + date, r.left, r.centerY() + tp.getTextSize() * 0.35f, tp);
+            c.drawText(day + " " + date, r.left, r.centerY() + (tp.ascent() + tp.descent()) * -0.5f, tp);
         }
     }
 
     private void battery(Canvas c, RectF r, boolean v) {
         if (battery < 0) return;
-        String label = (charging ? "+" : "") + battery + "%";
-        if (!v) {
-            TextPaint tp = text(r.height() * 0.2f * batteryTextScale, accent, false);
+        boolean low = lowBattery();
+        String label = (low ? "!" : charging ? "+" : "") + battery + "%";
+        int color = charging ? 0xFF39FF5A : low ? 0xFFFF3B30 : accent;
+        float size = (v ? r.width() * 0.15f : r.height() * 0.2f) * batteryTextScale;
+        TextPaint tp = text(size, color, false);
+        if (v) {
+            c.drawText(label, r.centerX(), r.centerY() + (tp.ascent() + tp.descent()) * -0.5f, tp);
+        } else {
             tp.setTextAlign(Paint.Align.LEFT);
-            c.drawText(label, r.left, r.centerY() + tp.getTextSize() * 0.35f, tp);
-            return;
+            c.drawText(label, r.left, r.centerY() + (tp.ascent() + tp.descent()) * -0.5f, tp);
         }
-        // A 2 x 5 grid of dots, bottom row first, then the number.
-        float s = r.width(), pad = s * 0.12f, bp = batteryPitch(s);
-        int lit = Math.round(battery / 10f);
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        for (int i = 0; i < 10; i++) {
-            int col = i % 5, row = 1 - i / 5;
-            p.setColor(i < lit ? foregroundInk() : dimInk());
-            c.drawCircle(r.left + pad + col * bp + bp / 2, r.top + row * bp + bp / 2, bp * 0.3f, p);
-        }
-        TextPaint bt = text(s * 0.15f * batteryTextScale, accent, false);
-        c.drawText(label, r.centerX(), r.top + bp * 2.4f + bt.getTextSize(), bt);
     }
 
     /** Notification icons, then the latest message running along the strip. */
@@ -654,15 +645,16 @@ final class PanelRenderer {
         boolean playing = media != null && media.playing;
         if (v) {
             float s = r.width(), pad = s * 0.1f, side = s - 2 * pad;
-            float cell = s * 0.86f;
-            float controlsBottom = r.top + cell * 3;
-            transport(c, new RectF(r.left, r.top, r.right, controlsBottom), true, playing);
-            RectF art = new RectF(r.left + pad, controlsBottom + s * 0.12f,
-                    r.left + pad + side, controlsBottom + s * 0.12f + side);
+            float controlsHeight = s * 0.86f * 3f;
+            float controlsTop = r.bottom - controlsHeight;
+            transport(c, new RectF(r.left, controlsTop, r.right, r.bottom), true, playing);
+            float artBottom = controlsTop - s * 0.12f;
+            RectF art = new RectF(r.left + pad, artBottom - side,
+                    r.left + pad + side, artBottom);
             art(c, art);
             hits.add(new Hit(art, "media:open"));
-            RectF t = new RectF(r.left, art.bottom + s * 0.15f, r.right, r.bottom);
-            if (t.height() > s * 0.65f) verticalText(c, t, title, sub, "media:open", musicTitleScale, musicArtistScale);
+            RectF t = new RectF(r.left, r.top, r.right, art.top - s * 0.15f);
+            if (t.height() > s * 0.45f) verticalText(c, t, title, sub, "media:open", musicTitleScale, musicArtistScale);
         } else {
             float s = r.height(), side = s * 0.8f;
             RectF art = new RectF(r.left, r.centerY() - side / 2, r.left + side, r.centerY() + side / 2);
@@ -720,7 +712,8 @@ final class PanelRenderer {
     private void list(Canvas c, String kind, RectF r, boolean v, float scale) {
         float s = v ? r.width() : r.height();
         float contentScale = kind.equals("apps") ? appIconScale : controlScale;
-        float cell = cell(kind, s, v) * scale * contentScale;
+        float baseCell = cell(kind, s, v) * scale;
+        float cell = contentCell(kind, s, v, contentScale) * scale;
         int n = kind.equals("apps") ? apps.size() : kind.equals("tiles") ? tiles.size() : buttons.size();
         for (int i = 0; i < n; i++) {
             RectF cr = v ? new RectF(r.left, r.top + i * cell, r.right, r.top + (i + 1) * cell)
@@ -736,9 +729,9 @@ final class PanelRenderer {
             }
             float side = Math.min(cr.width(), cr.height());
             switch (kind) {
-                case "apps": app(c, apps.get(i), cr, side * 0.58f * appIconScale); break;
+                case "apps": app(c, apps.get(i), cr, baseCell * 0.58f * contentScale); break;
                 case "tiles": tile(c, tiles.get(i), cr); break;
-                default: button(c, buttons.get(i), cr, side * 0.42f);
+                default: button(c, buttons.get(i), cr, baseCell * 0.42f);
             }
         }
     }
@@ -767,7 +760,7 @@ final class PanelRenderer {
         if (app.icon != null) {
             Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
             if (app.mono) p.setColorFilter(new PorterDuffColorFilter(down ? accent : foregroundInk(), PorterDuff.Mode.SRC_IN));
-            else p.setAlpha(down ? 255 : 215);
+            else if (!app.launcher) p.setAlpha(down ? 255 : 215);
             float h = size / 2;
             c.drawBitmap(app.icon, null, new RectF(r.centerX() - h, r.centerY() - h, r.centerX() + h, r.centerY() + h), p);
         }
@@ -865,8 +858,9 @@ final class PanelRenderer {
         String a = TextUtils.ellipsize(first == null ? "" : first, tp, r.width(), TextUtils.TruncateAt.END).toString();
         String b = TextUtils.ellipsize(second == null ? "" : second.replace('\n', ' '), dim, r.width(), TextUtils.TruncateAt.END).toString();
         float gap = Math.max(tp.getTextSize(), dim.getTextSize());
-        c.drawText(a, r.left, r.centerY() - gap * 0.55f, tp);
-        c.drawText(b, r.left, r.centerY() + gap * 0.75f, dim);
+        float textCenter = r.centerY() + r.height() * 0.055f;
+        c.drawText(a, r.left, textCenter - gap * 0.55f, tp);
+        c.drawText(b, r.left, textCenter + gap * 0.75f, dim);
         hits.add(new Hit(r, hitId));
     }
 

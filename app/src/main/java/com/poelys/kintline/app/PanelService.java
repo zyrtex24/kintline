@@ -77,6 +77,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
 
     private final MediaWatch mediaWatch = new MediaWatch(this, main, this);
     private final java.util.Map<String, PanelRenderer.App> appCache = new java.util.HashMap<>();
+    private boolean cachedLauncherIconMode;
     private long flashStart = -1, pendingFlashAt, lastWake;
 
     /** The Customize page, while it is open: the strip is in edit mode and tells it what was tapped. */
@@ -298,11 +299,16 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     // ---------------------------------------------------------------- blocks
 
     private void loadApps() {
+        boolean launcherIcons = Settings.useLauncherAppIcons(this);
+        if (launcherIcons != cachedLauncherIconMode) {
+            appCache.clear();
+            cachedLauncherIconMode = launcherIcons;
+        }
         List<PanelRenderer.App> list = new ArrayList<>();
         for (String pkg : Settings.apps(this)) {
             PanelRenderer.App a = appCache.get(pkg);
             if (a == null) {
-                a = appFor(this, pkg);
+                a = appFor(this, pkg, launcherIcons);
                 if (a == null) continue; // uninstalled
                 appCache.put(pkg, a);
             }
@@ -312,7 +318,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     }
 
     /** An app's icon, small: its monochrome layer in white when it has one, else the icon in grey. */
-    static PanelRenderer.App appFor(Context c, String pkg) {
+    static PanelRenderer.App appFor(Context c, String pkg, boolean launcherIcons) {
         android.content.pm.PackageManager pm = c.getPackageManager();
         try {
             android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
@@ -324,20 +330,27 @@ public final class PanelService extends Service implements EngineLink.Listener, 
             int size = 144;
             Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             android.graphics.Canvas cv = new android.graphics.Canvas(b);
-            android.graphics.drawable.Drawable mono = Build.VERSION.SDK_INT >= 33 && d instanceof android.graphics.drawable.AdaptiveIconDrawable
-                    ? ((android.graphics.drawable.AdaptiveIconDrawable) d).getMonochrome() : null;
-            if (mono != null) {
-                int out = size / 4; // the layer is 108 dp with a 72 dp visible middle
-                mono.setBounds(-out, -out, size + out, size + out);
-                mono.draw(cv);
-                a.mono = true;
-            } else {
-                android.graphics.ColorMatrix gray = new android.graphics.ColorMatrix();
-                gray.setSaturation(0);
-                d.setColorFilter(new android.graphics.ColorMatrixColorFilter(gray));
+            if (launcherIcons) {
+                // Preserve the launcher artwork exactly, including its original colours and opacity.
+                a.launcher = true;
                 d.setBounds(0, 0, size, size);
                 d.draw(cv);
-                d.setColorFilter(null);
+            } else {
+                android.graphics.drawable.Drawable mono = Build.VERSION.SDK_INT >= 33 && d instanceof android.graphics.drawable.AdaptiveIconDrawable
+                        ? ((android.graphics.drawable.AdaptiveIconDrawable) d).getMonochrome() : null;
+                if (mono != null) {
+                    int out = size / 4; // the layer is 108 dp with a 72 dp visible middle
+                    mono.setBounds(-out, -out, size + out, size + out);
+                    mono.draw(cv);
+                    a.mono = true;
+                } else {
+                    android.graphics.ColorMatrix gray = new android.graphics.ColorMatrix();
+                    gray.setSaturation(0);
+                    d.setColorFilter(new android.graphics.ColorMatrixColorFilter(gray));
+                    d.setBounds(0, 0, size, size);
+                    d.draw(cv);
+                    d.setColorFilter(null);
+                }
             }
             a.icon = b;
             return a;

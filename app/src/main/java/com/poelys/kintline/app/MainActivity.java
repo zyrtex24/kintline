@@ -287,13 +287,19 @@ public final class MainActivity extends Activity {
 
     /**
      * Each slider changes only the corresponding drawn icon or text field. The strip block
-     * rectangles, touch targets and layout measurements remain unchanged.
+     * touch targets remain unchanged; list cells grow only when scaled artwork needs the room.
      */
     private void contentSizeCard() {
         LinearLayout c = section("Icon & text sizes");
-        c.addView(Ui.body(this, "Adjust individual contents without resizing their widget blocks. 100% is the default size."));
+        c.addView(Ui.body(this, "Adjust individual contents. Containers grow only when larger icons need extra room. 100% is the default size."));
         addContentSize(c, "App Icons", Settings.appIconScale(this), Settings::setAppIconScale);
         addContentSize(c, "QS & Buttons", Settings.controlScale(this), Settings::setControlScale);
+        Switch launcherIcons = Ui.toggle(this, "Use Launcher app icons", Settings.useLauncherAppIcons(this), conf.accent);
+        launcherIcons.setOnCheckedChangeListener((view, enabled) -> {
+            Settings.setUseLauncherAppIcons(this, enabled);
+            PanelService.refresh(this);
+        });
+        c.addView(launcherIcons);
         addContentSize(c, "Clock", Settings.clockTextScale(this), Settings::setClockTextScale);
         addContentSize(c, "Battery Percentage", Settings.batteryTextScale(this), Settings::setBatteryTextScale);
         addContentSize(c, "Notification", Settings.notificationTextScale(this), Settings::setNotificationTextScale);

@@ -92,6 +92,10 @@ public final class Settings {
     public static void setAppIconScale(Context c, float v) { setContentScale(c, "content_icon_scale", v); }
     public static float controlScale(Context c) { return contentScale(c, "content_control_scale"); }
     public static void setControlScale(Context c, float v) { setContentScale(c, "content_control_scale", v); }
+    public static boolean useLauncherAppIcons(Context c) { return prefs(c).getBoolean("launcher_app_icons", false); }
+    public static void setUseLauncherAppIcons(Context c, boolean enabled) {
+        prefs(c).edit().putBoolean("launcher_app_icons", enabled).apply();
+    }
     public static float clockTextScale(Context c) { return contentScale(c, "content_clock_text_scale"); }
     public static void setClockTextScale(Context c, float v) { setContentScale(c, "content_clock_text_scale", v); }
     public static float batteryTextScale(Context c) { return contentScale(c, "content_battery_text_scale"); }
