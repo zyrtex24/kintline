@@ -353,7 +353,7 @@ public final class MainActivity extends Activity {
         field.setTextSize(14);
         field.setTextColor(conf.accent);
         field.setHintTextColor(Ui.SUB);
-        field.setHint("eg. 0, 1, -2, etc");
+        field.setHint("0");
         field.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED
                 | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -370,12 +370,12 @@ public final class MainActivity extends Activity {
         TextView unit = Ui.body(this, "dp");
         unit.setTextColor(Ui.SUB);
         unit.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        FrameLayout.LayoutParams unitLp = new FrameLayout.LayoutParams(Ui.dp(this, 27), -1,
+        FrameLayout.LayoutParams unitLp = new FrameLayout.LayoutParams(Ui.dp(this, 20), -1,
                 Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         unitLp.rightMargin = Ui.dp(this, 10);
         fieldBox.addView(unit, unitLp);
-        row.addView(fieldBox, new LinearLayout.LayoutParams(Ui.dp(this, 80), Ui.dp(this, 36)));
-        parent.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(this, 50)));
+        row.addView(fieldBox, new LinearLayout.LayoutParams(Ui.dp(this, 68), Ui.dp(this, 28)));
+        parent.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(this, 40)));
 
         Runnable save = () -> {
             String value = field.getText().toString().trim();
@@ -422,7 +422,7 @@ public final class MainActivity extends Activity {
         TextView hexPrefix = Ui.body(this, "#");
         hexPrefix.setTextColor(Ui.TEXT);
         hexPrefix.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        FrameLayout.LayoutParams prefixLp = new FrameLayout.LayoutParams(Ui.dp(this, 18), -1, Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams prefixLp = new FrameLayout.LayoutParams(Ui.dp(this, 28), -1, Gravity.LEFT | Gravity.CENTER_VERTICAL);
         prefixLp.leftMargin = Ui.dp(this, 8);
         hexBox.addView(hexPrefix, prefixLp);
         EditText hex = new EditText(this);
@@ -454,7 +454,7 @@ public final class MainActivity extends Activity {
         c.addView(top);
 
         LinearLayout hsl = Ui.column(this);
-        TextView hslTitle = Ui.label(this, "Hue, saturation & luminance");
+        TextView hslTitle = Ui.label(this, "Hue, Saturation & Luminance");
         LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(-1, -2);
         titleLp.topMargin = Ui.dp(this, 18);
         hsl.addView(hslTitle, titleLp);
