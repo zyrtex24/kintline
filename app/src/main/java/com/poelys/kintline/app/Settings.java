@@ -70,6 +70,15 @@ public final class Settings {
         return c.getSharedPreferences("panel", Context.MODE_PRIVATE);
     }
 
+    // Whether the Apps widget should display full-colour launcher artwork or monochrome glyphs.
+    public static boolean useLauncherAppIcons(Context c) {
+        return prefs(c).getBoolean("use_launcher_app_icons", false);
+    }
+
+    public static void setUseLauncherAppIcons(Context c, boolean enabled) {
+        prefs(c).edit().putBoolean("use_launcher_app_icons", enabled).apply();
+    }
+
     public static List<String> buttons(Context c) {
         String s = prefs(c).getString("buttons", DEFAULT_BUTTONS);
         List<String> out = new ArrayList<>();
@@ -102,7 +111,7 @@ public final class Settings {
             return 0f;
         }
     }
-    
+
     public static float appIconAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "app_icons"); }
     public static float controlAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "controls"); }
     public static float clockAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "clock"); }
