@@ -375,7 +375,17 @@ final class PanelRenderer {
 
     /** Blocks that take a share of whatever room is left. */
     static boolean isFlexible(String id) {
-        return id.equals("notifications") || id.equals("space") || id.equals("player");
+        return flexWeight(id) > 0f;
+    }
+
+    /** Relative expansion priority: keep the player compact and give its spare room to messages. */
+    private static float flexWeight(String id) {
+        switch (id) {
+            case "player": return 0.25f;
+            case "notifications":
+            case "space": return 1.0f;
+            default: return 0f;
+        }
     }
 
     /**
@@ -390,13 +400,13 @@ final class PanelRenderer {
         int n = blocks.size();
         float[] len = new float[n];
         float lists = 0, fixed = 0;
-        int flexible = 0;
+        float totalFlexWeight = 0f;
         for (int i = 0; i < n; i++) {
             String id = blocks.get(i);
             len[i] = measure(id, s, v);
             if (isList(id)) lists += len[i];
             else fixed += len[i];
-            if (isFlexible(id)) flexible++;
+            totalFlexWeight += flexWeight(id);
         }
 
         float gap = preferredGap;
@@ -409,11 +419,12 @@ final class PanelRenderer {
         float listScale = 1f;
         if (fixed + lists > room && lists > 0) listScale = Math.max(0.55f, (room - fixed) / lists);
         float extra = Math.max(0, room - fixed - lists * listScale);
-        float share = flexible > 0 ? extra / flexible : 0;
         float pos = start;
         for (int i = 0; i < n; i++) {
             String id = blocks.get(i);
-            float l = (isList(id) ? len[i] * listScale : len[i]) + (isFlexible(id) ? share : 0);
+            float weight = flexWeight(id);
+            float share = totalFlexWeight > 0f ? extra * (weight / totalFlexWeight) : 0f;
+            float l = (isList(id) ? len[i] * listScale : len[i]) + share;
             float to = Math.min(end, pos + l);
             RectF r = v ? new RectF(a.left, pos, a.right, to) : new RectF(pos, a.top, to, a.bottom);
             blockRects.add(r);
@@ -509,8 +520,8 @@ final class PanelRenderer {
             case "battery": return v ? Math.max(1f, s * 0.15f + batteryAdjustment) * 1.8f
                     : text(Math.max(1f, s * 0.2f + batteryAdjustment), accent, false).measureText("!100%");
             case "player": return v
-                    ? s * 0.77f + s * 0.86f * 3 + s * 0.27f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2 - 3f
-                    : s * 0.82f + s * 0.9f * 3 + s * 0.3f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2;
+                    ? s * 0.77f + s * 0.86f * 3 + s * 0.27f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 1.2f - 3f
+                    : s * 0.82f + s * 0.9f * 3 + s * 0.3f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 1.2f;
             case "apps": return apps.size() * contentCell(id, s, v, appIconAdjustment);
             case "tiles": return tiles.size() * contentCell(id, s, v, controlAdjustment);
             case "buttons": return buttons.size() * contentCell(id, s, v, controlAdjustment);

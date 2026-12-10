@@ -207,8 +207,8 @@ final class Ui {
         sw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         sw.setChecked(on);
         int[][] states = {{android.R.attr.state_checked}, {}};
-        sw.setThumbTintList(new ColorStateList(states, new int[] {Color.BLACK, 0xFF8A8A8A}));
-        sw.setTrackTintList(new ColorStateList(states, new int[] {accent, TRACK}));
+        sw.setThumbTintList(new ColorStateList(states, new int[] {accent, 0xFF8A8A8A}));
+        sw.setTrackTintList(new ColorStateList(states, new int[] {TRACK, TRACK}));
         sw.setTrackTintMode(android.graphics.PorterDuff.Mode.SRC);
         sw.setPadding(0, dp(c, 8), 0, dp(c, 8));
         return sw;

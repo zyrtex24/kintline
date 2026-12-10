@@ -336,31 +336,56 @@ public final class MainActivity extends Activity {
     }
 
     private void addSizeAdjustment(LinearLayout parent, String label, String key) {
+        LinearLayout row = Ui.row(this);
+        row.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
+
         TextView title = Ui.label(this, label);
-        title.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
-        parent.addView(title);
+        title.setPadding(0, 0, 0, 0);
+        row.addView(title, new LinearLayout.LayoutParams(0, Ui.dp(this, 38), 1f));
+
+        // The unit is a fixed suffix; only the signed numeric value is editable.
+        LinearLayout valueBox = Ui.row(this);
+        valueBox.setGravity(Gravity.CENTER_VERTICAL);
+        valueBox.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 9), 0);
+        valueBox.setBackground(Ui.rect(0xFF292929, 0, 0, 18, this));
+
         EditText field = new EditText(this);
         field.setSingleLine(true);
         field.setTextSize(14);
         field.setTextColor(conf.accent);
         field.setHintTextColor(Ui.SUB);
-        field.setHint("e.g. +2dp, -1dp, 0");
-        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        field.setHint("eg. 0, 1, -2, etc");
+        field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED
+                | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        field.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789-."));
         field.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        field.setText(Settings.sizeAdjustment(this, key));
+        String stored = Settings.sizeAdjustment(this, key).trim().replaceFirst("(?i)dp$", "");
+        field.setText(stored.isEmpty() ? "0" : stored);
         field.setSelectAllOnFocus(true);
-        parent.addView(field, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44)));
+        field.setPadding(0, 0, 0, 0);
+        field.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
+        valueBox.addView(field, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 36)));
+
+        TextView unit = Ui.text(this, "dp", 12, Ui.SUB, Ui.SANS);
+        unit.setPadding(Ui.dp(this, 5), 0, 0, 0);
+        valueBox.addView(unit, new LinearLayout.LayoutParams(-2, Ui.dp(this, 36)));
+        row.addView(valueBox, new LinearLayout.LayoutParams(-2, Ui.dp(this, 36)));
+        parent.addView(row);
+
+        View rule = new View(this);
+        rule.setBackgroundColor(Ui.EDGE);
+        parent.addView(rule, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 1))));
 
         Runnable save = () -> {
             String value = field.getText().toString().trim();
-            if (value.isEmpty()) value = "0dp";
-            if (value.matches("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)(dp)?")) {
+            if (value.isEmpty()) value = "0";
+            if (value.matches("-?(\\d+(\\.\\d*)?|\\.\\d+)")) {
                 Settings.setSizeAdjustment(this, key, value);
                 field.setError(null);
                 PanelService.refresh(this);
             } else {
-                field.setError("Enter a number in dp, e.g. +2dp or -1dp");
+                field.setError("Enter a number, e.g. 2 or -1.5");
             }
         };
         field.setOnEditorActionListener((v, actionId, event) -> {
@@ -1096,8 +1121,10 @@ public final class MainActivity extends Activity {
         } else if (view instanceof Switch) {
             Switch toggle = (Switch) view;
             int[][] states = {{android.R.attr.state_checked}, {}};
+            toggle.setThumbTintList(new android.content.res.ColorStateList(states,
+                    new int[] {newAccent, 0xFF8A8A8A}));
             toggle.setTrackTintList(new android.content.res.ColorStateList(states,
-                    new int[] {newAccent, Ui.TRACK}));
+                    new int[] {Ui.TRACK, Ui.TRACK}));
         }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
