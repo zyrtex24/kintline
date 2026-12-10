@@ -509,8 +509,8 @@ final class PanelRenderer {
             case "battery": return v ? Math.max(1f, s * 0.15f + batteryAdjustment) * 1.8f
                     : text(Math.max(1f, s * 0.2f + batteryAdjustment), accent, false).measureText("!100%");
             case "player": return v
-                    ? s * 0.8f + s * 0.86f * 3 + s * 0.27f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2
-                    : s * 0.85f + s * 0.9f * 3 + s * 0.3f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2;
+                    ? s * 0.77f + s * 0.86f * 3 + s * 0.27f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2 - Ui.dp(context, 3)
+                    : s * 0.82f + s * 0.9f * 3 + s * 0.3f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2;
             case "apps": return apps.size() * contentCell(id, s, v, appIconAdjustment);
             case "tiles": return tiles.size() * contentCell(id, s, v, controlAdjustment);
             case "buttons": return buttons.size() * contentCell(id, s, v, controlAdjustment);

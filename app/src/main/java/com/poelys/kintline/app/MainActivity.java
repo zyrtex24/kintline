@@ -414,6 +414,7 @@ public final class MainActivity extends Activity {
         private float bitmapHue = Float.NaN;
         private float cx, cy, radius, ringRadius, ringWidth, diamondRadius;
         private boolean tracking, dirty;
+        private boolean trackingRing;
         private final java.util.function.IntConsumer preview;
         private final java.util.function.IntConsumer committed;
 
@@ -501,13 +502,21 @@ public final class MainActivity extends Activity {
             canvas.restore();
         }
 
+        private boolean isRingTouch(float x, float y) {
+            float distance = (float) Math.hypot(x - cx, y - cy);
+            float inner = ringRadius - ringWidth * 0.58f;
+            float outer = ringRadius + ringWidth * 0.58f;
+            return distance >= inner && distance <= outer;
+        }
+
         private void updateFrom(float x, float y) {
             geometry();
             float dx = x - cx, dy = y - cy;
-            float distance = (float) Math.hypot(dx, dy);
-            if (Math.abs(distance - ringRadius) <= ringWidth * 0.72f || distance > diamondRadius * 1.18f) {
+            if (trackingRing) {
+                // Keep the gesture captured by the ring, even when the pointer leaves its bounds.
                 hue = (float) ((Math.toDegrees(Math.atan2(dy, dx)) + 360.0) % 360.0);
             } else {
+                // Keep the gesture captured by the diamond and clamp to its edge.
                 float nx = dx / diamondRadius, ny = dy / diamondRadius;
                 float total = Math.abs(nx) + Math.abs(ny);
                 if (total > 1f) { nx /= total; ny /= total; }
@@ -522,7 +531,9 @@ public final class MainActivity extends Activity {
         @Override public boolean onTouchEvent(android.view.MotionEvent event) {
             switch (event.getActionMasked()) {
                 case android.view.MotionEvent.ACTION_DOWN:
+                    geometry();
                     tracking = true; dirty = false;
+                    trackingRing = isRingTouch(event.getX(), event.getY());
                     getParent().requestDisallowInterceptTouchEvent(true);
                     updateFrom(event.getX(), event.getY());
                     return true;
@@ -886,14 +897,46 @@ public final class MainActivity extends Activity {
     private void apply(java.util.function.Consumer<Conf> change) {
         if (busy) return;
         conf = Settings.conf(this);
+        int previousAccent = conf.accent;
         change.accept(conf);
         Settings.applyBackground(this, conf);
+        if (previousAccent != conf.accent) recolourAccentViews(root, previousAccent, conf.accent);
         Settings.save(this, conf);
         PanelService.refresh(this);
         io.execute(() -> {
             if (!PanelService.command(Proto.RELOAD)) EngineLink.oneShot(conf, Proto.RELOAD);
         });
         updateStatus();
+    }
+
+    /**
+     * Re-tints the existing settings hierarchy in place. This keeps the current scroll surface
+     * attached, avoiding a one-frame jump to the top when the accent is changed.
+     */
+    private void recolourAccentViews(View view, int oldAccent, int newAccent) {
+        if (view == null || oldAccent == newAccent) return;
+        int oldInk = Ui.ink(oldAccent), newInk = Ui.ink(newAccent);
+        if (view instanceof TextView) {
+            TextView text = (TextView) view;
+            int current = text.getCurrentTextColor();
+            if (current == oldAccent) text.setTextColor(newAccent);
+            else if (current == oldInk) text.setTextColor(newInk);
+        }
+        if (view instanceof SeekBar) {
+            SeekBar bar = (SeekBar) view;
+            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(newAccent));
+            bar.setThumbTintList(android.content.res.ColorStateList.valueOf(newAccent));
+        } else if (view instanceof Switch) {
+            Switch toggle = (Switch) view;
+            int[][] states = {{android.R.attr.state_checked}, {}};
+            toggle.setTrackTintList(new android.content.res.ColorStateList(states,
+                    new int[] {newAccent, Ui.TRACK}));
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++)
+                recolourAccentViews(group.getChildAt(i), oldAccent, newAccent);
+        }
     }
 
     private interface IntSink {
