@@ -529,15 +529,14 @@ final class PanelRenderer {
         }
     }
 
-    /** Base cells stay compact; they grow only when scaled artwork would exceed the safe inset. */
+    /** Keep app, quick-setting and button cells at their original size; only grow for large adjustments. */
     private static float contentCell(String kind, float s, boolean v, float adjustmentDp) {
         float base = cell(kind, s, v);
         float safeFraction = 0.84f;
         float requestedGlyph = kind.equals("apps")
                 ? Math.max(1f, base * 0.58f + adjustmentDp)
                 : Math.max(1f, s * 0.38f + adjustmentDp);
-        // Let compact artwork use a compact cell; grow only when adjusted artwork needs more room.
-        return Math.max(base * 0.55f, requestedGlyph / safeFraction);
+        return Math.max(base, requestedGlyph / safeFraction);
     }
 
     private static float cell(String kind, float s, boolean v) {
