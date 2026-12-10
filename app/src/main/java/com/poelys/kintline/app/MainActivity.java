@@ -113,11 +113,15 @@ public final class MainActivity extends Activity {
     // ---------------------------------------------------------------- layout
 
     private LinearLayout root;
+    // Keep the settings page at its current position when a colour selection rebuilds its views.
+    private ScrollView pageScroll;
 
     private void build() {
+        final int previousScrollY = pageScroll == null ? 0 : pageScroll.getScrollY();
         Ui.apply(this);
         conf = Settings.conf(this);
         ScrollView scroll = new ScrollView(this);
+        pageScroll = scroll;
         scroll.setBackgroundColor(Ui.BG);
         scroll.setFillViewport(true);
         root = Ui.column(this);
@@ -130,6 +134,9 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(scroll);
+        // Rebuilding after the picker commits a colour must not send the user back to the top.
+        // Restore after layout so the ScrollView has its updated content and scroll range.
+        scroll.post(() -> scroll.scrollTo(0, previousScrollY));
 
         sectionNo = 0;
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.maxWidth(this), ViewGroup.LayoutParams.WRAP_CONTENT);
