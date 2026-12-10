@@ -367,204 +367,276 @@ public final class MainActivity extends Activity {
         field.setOnFocusChangeListener((v, focused) -> { if (!focused) save.run(); });
     }
 
-    /** Preset colours remain available; Custom adds a hue ring and an SV diamond. */
+    /** Accent editor: built-in/custom swatches, editable HEX and synchronised HSL controls. */
     private void colourCard() {
         LinearLayout c = section("Colour");
-        c.addView(Ui.body(this, "Choose a preset or make a custom colour. Presets include paper white and line green."));
-
-        LinearLayout swatches = Ui.row(this);
-        swatches.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
-        for (int col : Settings.ACCENTS) {
-            View d = new View(this);
-            d.setBackground(Ui.rect(col, col == conf.accent ? Ui.TEXT : Ui.EDGE, col == conf.accent ? 2 : 1, 2, this));
-            d.setContentDescription(String.format(java.util.Locale.US, "Preset colour #%06X", col & 0xFFFFFF));
-            d.setOnClickListener(v -> {
-                apply(k -> k.accent = col);
+        LinearLayout top = Ui.row(this);
+        LinearLayout presetColumn = Ui.column(this);
+        presetColumn.addView(Ui.label(this, "Color presets"));
+        LinearLayout presets = Ui.row(this);
+        for (int colour : Settings.ACCENTS) {
+            View swatch = colourSwatch(colour, colour == conf.accent);
+            swatch.setOnClickListener(v -> {
+                apply(k -> k.accent = colour);
                 build();
             });
-            LinearLayout.LayoutParams swatchLp = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32));
-            swatchLp.rightMargin = Ui.dp(this, 10);
-            swatches.addView(d, swatchLp);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26));
+            lp.rightMargin = Ui.dp(this, 7);
+            presets.addView(swatch, lp);
         }
-        c.addView(swatches);
-        c.addView(Ui.label(this, "Custom colour"));
-        TextView hex = Ui.mono(this, String.format(java.util.Locale.US, "#%06X", conf.accent & 0xFFFFFF), 14, Ui.TEXT);
+        presetColumn.addView(presets);
+        top.addView(presetColumn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        LinearLayout hexColumn = Ui.column(this);
+        hexColumn.addView(Ui.label(this, "Color HEX"));
+        EditText hex = new EditText(this);
+        hex.setSingleLine(true);
+        hex.setText(String.format(java.util.Locale.US, "#%06X", conf.accent & 0xFFFFFF));
+        hex.setTextSize(14);
+        hex.setTextColor(Ui.TEXT);
         hex.setGravity(Gravity.CENTER);
-        HueWheel wheel = new HueWheel(this, conf.accent,
-                colour -> hex.setText(String.format(java.util.Locale.US, "#%06X", colour & 0xFFFFFF)),
-                colour -> {
-                    apply(k -> k.accent = colour);
+        hex.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        hex.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        hex.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        hex.setBackground(Ui.rect(Ui.WELL, Ui.RULE, 1, 2, this));
+        hexColumn.addView(hex, new LinearLayout.LayoutParams(Ui.dp(this, 112), Ui.dp(this, 38)));
+        top.addView(hexColumn);
+        c.addView(top);
+
+        LinearLayout hsl = Ui.column(this);
+        TextView hslTitle = Ui.label(this, "Hue, saturation & luminance");
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(-1, -2);
+        titleLp.topMargin = Ui.dp(this, 18);
+        hsl.addView(hslTitle, titleLp);
+
+        float[] initial = colorToHsl(conf.accent);
+        final float[] values = {initial[0], initial[1], initial[2]};
+        final ColorSlider[] bars = new ColorSlider[3];
+        final EditText[] numberFields = new EditText[3];
+        final boolean[] syncing = {false};
+
+        Runnable syncUi = () -> {
+            syncing[0] = true;
+            int colour = hslToColor(values[0], values[1], values[2]);
+            hex.setText(String.format(java.util.Locale.US, "#%06X", colour & 0xFFFFFF));
+            for (int i = 0; i < 3; i++) {
+                bars[i].setValue(values[i] / (i == 0 ? 360f : 100f));
+                bars[i].setGradient(sliderGradient(i, values));
+                numberFields[i].setText(String.valueOf(Math.round(values[i])));
+            }
+            syncing[0] = false;
+        };
+        java.util.function.IntConsumer updateColour = colour -> {
+            int opaque = 0xFF000000 | (colour & 0xFFFFFF);
+            hex.setText(String.format(java.util.Locale.US, "#%06X", opaque & 0xFFFFFF));
+            float[] hslValues = colorToHsl(opaque);
+            values[0] = hslValues[0]; values[1] = hslValues[1]; values[2] = hslValues[2];
+            syncUi.run();
+        };
+        Runnable commit = () -> {
+            int colour = hslToColor(values[0], values[1], values[2]);
+            apply(k -> k.accent = colour);
+        };
+
+        for (int i = 0; i < 3; i++) {
+            final int index = i;
+            LinearLayout line = Ui.row(this);
+            ColorSlider bar = new ColorSlider(this, values[i] / (i == 0 ? 360f : 100f), sliderGradient(i, values), fraction -> {
+                values[index] = fraction * (index == 0 ? 360f : 100f);
+                int colour = hslToColor(values[0], values[1], values[2]);
+                updateColour.accept(colour);
+            }, () -> commit.run());
+            bars[i] = bar;
+            LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(0, Ui.dp(this, 34), 1f);
+            line.addView(bar, barLp);
+            EditText number = new EditText(this);
+            numberFields[i] = number;
+            number.setSingleLine(true);
+            number.setText(String.valueOf(Math.round(values[i])));
+            number.setTextSize(13);
+            number.setTextColor(Ui.SUB);
+            number.setGravity(Gravity.CENTER);
+            number.setInputType(InputType.TYPE_CLASS_NUMBER);
+            number.setImeOptions(EditorInfo.IME_ACTION_DONE);
+            number.setPadding(0, 0, 0, 0);
+            number.setBackgroundColor(Color.TRANSPARENT);
+            line.addView(number, new LinearLayout.LayoutParams(Ui.dp(this, 42), Ui.dp(this, 34)));
+            Runnable saveNumber = () -> {
+                if (syncing[0]) return;
+                String raw = number.getText().toString().trim();
+                try {
+                    int parsed = Integer.parseInt(raw);
+                    values[index] = Math.max(0, Math.min(index == 0 ? 360 : 100, parsed));
+                    syncUi.run();
+                    commit.run();
+                } catch (NumberFormatException ignored) {
+                    number.setError("Enter a number");
+                }
+            };
+            number.setOnEditorActionListener((v, actionId, event) -> {
+                if (actionId == EditorInfo.IME_ACTION_DONE) { saveNumber.run(); return true; }
+                return false;
+            });
+            number.setOnFocusChangeListener((v, focused) -> { if (!focused) saveNumber.run(); });
+            hsl.addView(line);
+        }
+        c.addView(hsl);
+
+        Runnable applyHex = () -> {
+            String raw = hex.getText().toString().trim().replace("#", "");
+            if (raw.matches("(?i)[0-9a-f]{6}")) {
+                int colour = 0xFF000000 | Integer.parseInt(raw, 16);
+                updateColour.accept(colour);
+                commit.run();
+                hex.setError(null);
+            } else {
+                hex.setError("Enter #RRGGBB");
+            }
+        };
+        hex.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) { applyHex.run(); return true; }
+            return false;
+        });
+        hex.setOnFocusChangeListener((v, focused) -> { if (!focused) applyHex.run(); });
+
+    TextView customTitle = Ui.label(this, "Custom presets");
+        LinearLayout.LayoutParams customTitleLp = new LinearLayout.LayoutParams(-1, -2);
+        customTitleLp.topMargin = Ui.dp(this, 12);
+        c.addView(customTitle, customTitleLp);
+        LinearLayout customRow = Ui.row(this);
+        final Runnable[] refreshCustom = new Runnable[1];
+        refreshCustom[0] = () -> {
+            customRow.removeAllViews();
+            for (int colour : Settings.customAccents(this)) {
+                View swatch = colourSwatch(colour, false);
+                swatch.setOnClickListener(v -> {
+                    int current = hslToColor(values[0], values[1], values[2]);
+                    List<Integer> list = Settings.customAccents(this);
+                    int at = customRow.indexOfChild(swatch);
+                    if (at >= 0 && at < list.size()) {
+                        list.set(at, current);
+                        Settings.setCustomAccents(this, list);
+                        refreshCustom[0].run();
+                    }
                 });
-        LinearLayout.LayoutParams wheelLp = new LinearLayout.LayoutParams(Ui.dp(this, 260), Ui.dp(this, 260));
-        wheelLp.gravity = Gravity.CENTER_HORIZONTAL;
-        wheelLp.topMargin = Ui.dp(this, 8);
-        c.addView(wheel, wheelLp);
-        c.addView(hex);
+                swatch.setOnLongClickListener(v -> {
+                    List<Integer> list = Settings.customAccents(this);
+                    int at = customRow.indexOfChild(swatch);
+                    if (at >= 0 && at < list.size()) {
+                        list.remove(at);
+                        Settings.setCustomAccents(this, list);
+                        refreshCustom[0].run();
+                        Toast.makeText(this, "Custom preset deleted", Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26));
+                lp.rightMargin = Ui.dp(this, 7);
+                customRow.addView(swatch, lp);
+            }
+            TextView add = Ui.mono(this, "+", 24, Ui.TEXT);
+            add.setGravity(Gravity.CENTER);
+            add.setBackground(Ui.rect(Color.TRANSPARENT, Ui.TEXT, 1.5f, 3, this));
+            add.setOnClickListener(v -> {
+                List<Integer> list = Settings.customAccents(this);
+                if (list.size() >= 12) {
+                    Toast.makeText(this, "Maximum 12 custom presets", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                list.add(hslToColor(values[0], values[1], values[2]));
+                Settings.setCustomAccents(this, list);
+                refreshCustom[0].run();
+            });
+            LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34));
+            customRow.addView(add, addLp);
+        };
+        c.addView(customRow);
+        refreshCustom[0].run();
+        TextView guide = Ui.body(this, "H: 0–360° · S/L: 0–100. Values clamp to range; HEX and HSL stay in sync. Tap a built-in preset to use it. Press + to save the current colour; tap a custom square to overwrite it, or hold to delete it.");
+        guide.setPadding(0, Ui.dp(this, 10), 0, 0);
+        c.addView(guide);
     }
 
-    /**
-     * Hue ring plus a diamond saturation/value field. Dragging is consumed by this view, and
-     * config writes / engine reloads happen once on release rather than for every move event.
-     */
-    private static final class HueWheel extends View {
+    private View colourSwatch(int colour, boolean selected) {
+        View swatch = new View(this);
+        swatch.setBackground(Ui.rect(colour, selected ? Ui.TEXT : Ui.EDGE, selected ? 2 : 1, 3, this));
+        swatch.setContentDescription(String.format(java.util.Locale.US, "Colour #%06X", colour & 0xFFFFFF));
+        return swatch;
+    }
+
+    private int[] sliderGradient(int index, float[] hsl) {
+        if (index == 0) return new int[] {0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF, 0xFF0000FF, 0xFFFF00FF, 0xFFFF0000};
+        if (index == 1) return new int[] {hslToColor(hsl[0], 0, hsl[2]), hslToColor(hsl[0], 100, hsl[2])};
+        return new int[] {hslToColor(hsl[0], hsl[1], 0), hslToColor(hsl[0], hsl[1], 50), hslToColor(hsl[0], hsl[1], 100)};
+    }
+
+    private static int hslToColor(float h, float s, float l) {
+        h = ((h % 360f) + 360f) % 360f; s = Math.max(0, Math.min(100, s)) / 100f; l = Math.max(0, Math.min(100, l)) / 100f;
+        float c = (1f - Math.abs(2f * l - 1f)) * s;
+        float x = c * (1f - Math.abs((h / 60f) % 2f - 1f));
+        float m = l - c / 2f;
+        float r = 0, g = 0, b = 0;
+        if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; }
+        else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; }
+        else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+        return Color.rgb(Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255));
+    }
+
+    private static float[] colorToHsl(int colour) {
+        float r = Color.red(colour) / 255f, g = Color.green(colour) / 255f, b = Color.blue(colour) / 255f;
+        float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
+        float delta = max - min, h = 0, l = (max + min) / 2f, s = 0;
+        if (delta != 0) {
+            s = delta / (1f - Math.abs(2f * l - 1f));
+            if (max == r) h = 60f * (((g - b) / delta) % 6f);
+            else if (max == g) h = 60f * ((b - r) / delta + 2f);
+            else h = 60f * ((r - g) / delta + 4f);
+        }
+        if (h < 0) h += 360f;
+        return new float[] {h, s * 100f, l * 100f};
+    }
+
+    private static final class ColorSlider extends View {
+        interface Change { void onChange(float value); }
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.SweepGradient hueGradient;
-        private float hue, saturation, value;
-        private android.graphics.Bitmap fieldBitmap;
-        private float bitmapHue = Float.NaN;
-        private float cx, cy, radius, ringRadius, ringWidth, diamondRadius;
-        private boolean tracking, dirty;
-        private boolean trackingRing;
-        private final java.util.function.IntConsumer preview;
-        private final java.util.function.IntConsumer committed;
-
-        HueWheel(android.content.Context context, int initial, java.util.function.IntConsumer preview,
-                 java.util.function.IntConsumer committed) {
-            super(context);
-            this.preview = preview;
-            this.committed = committed;
-            float[] hsv = new float[3];
-            Color.colorToHSV(initial, hsv);
-            hue = hsv[0]; saturation = hsv[1]; value = hsv[2];
-            hueGradient = new android.graphics.SweepGradient(0, 0, new int[] {
-                    0xFFFF0000, 0xFFFFFF00, 0xFF00FF00, 0xFF00FFFF,
-                    0xFF0000FF, 0xFFFF00FF, 0xFFFF0000
-            }, null);
-            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        private float value;
+        private int[] colours;
+        private final Change change;
+        private final Runnable release;
+        private boolean tracking;
+        ColorSlider(android.content.Context context, float value, int[] colours, Change change, Runnable release) {
+            super(context); this.value = value; this.colours = colours; this.change = change; this.release = release;
         }
-
-        private void geometry() {
-            cx = getWidth() / 2f; cy = getHeight() / 2f;
-            radius = Math.min(cx, cy) * 0.94f;
-            ringWidth = radius * 0.22f;
-            ringRadius = radius - ringWidth * 0.55f;
-            diamondRadius = radius * 0.57f;
-        }
-
+        void setValue(float value) { this.value = Math.max(0, Math.min(1, value)); invalidate(); }
+        void setGradient(int[] colours) { this.colours = colours; invalidate(); }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            geometry();
-            canvas.save();
-            canvas.translate(cx, cy);
-            // Continuous full-spectrum hue ring.
-            paint.setShader(hueGradient);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(ringWidth);
-            canvas.drawCircle(0, 0, ringRadius, paint);
-            paint.setShader(null);
-
-            // Cache the SV bitmap by hue; dragging its selector does not rebuild the pixel field.
-            if (fieldBitmap == null || Float.compare(bitmapHue, hue) != 0) {
-                final int side = 181;
-                int[] pixels = new int[side * side];
-                float[] hsv = {hue, 0f, 1f};
-                for (int y = 0; y < side; y++) {
-                    for (int x = 0; x < side; x++) {
-                        float nx = (x - (side - 1) / 2f) / ((side - 1) / 2f);
-                        float ny = (y - (side - 1) / 2f) / ((side - 1) / 2f);
-                        if (Math.abs(nx) + Math.abs(ny) > 1f) pixels[y * side + x] = Color.TRANSPARENT;
-                        else {
-                            hsv[1] = Math.max(0f, Math.min(1f, (nx + 1f) * 0.5f));
-                            hsv[2] = Math.max(0f, Math.min(1f, (1f - ny) * 0.5f));
-                            pixels[y * side + x] = Color.HSVToColor(hsv);
-                        }
-                    }
-                }
-                if (fieldBitmap != null) fieldBitmap.recycle();
-                fieldBitmap = android.graphics.Bitmap.createBitmap(pixels, side, side, android.graphics.Bitmap.Config.ARGB_8888);
-                bitmapHue = hue;
-            }
-            android.graphics.Path diamond = new android.graphics.Path();
-            diamond.moveTo(0, -diamondRadius); diamond.lineTo(diamondRadius, 0);
-            diamond.lineTo(0, diamondRadius); diamond.lineTo(-diamondRadius, 0); diamond.close();
-            canvas.save(); canvas.clipPath(diamond);
-            paint.setStyle(Paint.Style.FILL);
-            canvas.drawBitmap(fieldBitmap, null, new android.graphics.RectF(-diamondRadius, -diamondRadius, diamondRadius, diamondRadius), paint);
-            canvas.restore();
-
-            // White/black selector rings remain visible on both light and dark colors.
-            float sx = (saturation * 2f - 1f) * diamondRadius;
-            float sy = (1f - 2f * value) * diamondRadius;
-            float shrink = Math.abs(sx) + Math.abs(sy);
-            if (shrink > diamondRadius) { sx *= diamondRadius / shrink; sy *= diamondRadius / shrink; }
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(Ui.dp(getContext(), 3));
-            paint.setColor(Color.BLACK); canvas.drawCircle(sx, sy, Ui.dp(getContext(), 11), paint);
-            paint.setStrokeWidth(Ui.dp(getContext(), 2)); paint.setColor(Color.WHITE);
-            canvas.drawCircle(sx, sy, Ui.dp(getContext(), 11), paint);
-
-            float angle = (float) Math.toRadians(hue);
-            float hx = (float) Math.cos(angle) * ringRadius;
-            float hy = (float) Math.sin(angle) * ringRadius;
-            paint.setStrokeWidth(Ui.dp(getContext(), 3)); paint.setColor(Color.BLACK);
-            canvas.drawCircle(hx, hy, ringWidth * 0.34f, paint);
-            paint.setStrokeWidth(Ui.dp(getContext(), 2)); paint.setColor(Color.WHITE);
-            canvas.drawCircle(hx, hy, ringWidth * 0.34f, paint);
-            canvas.restore();
+            float pad = Ui.dp(getContext(), 2), y = Ui.dp(getContext(), 10), h = Ui.dp(getContext(), 10);
+            android.graphics.RectF rect = new android.graphics.RectF(pad, y, getWidth() - pad, y + h);
+            paint.setShader(new android.graphics.LinearGradient(rect.left, 0, rect.right, 0, colours, null, android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(rect, h / 2, h / 2, paint); paint.setShader(null);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(Ui.dp(getContext(), 1)); paint.setColor(0xFFE8E8E8); canvas.drawRoundRect(rect, h / 2, h / 2, paint); paint.setStyle(Paint.Style.FILL);
+            float x = rect.left + value * rect.width();
+            android.graphics.Path thumb = new android.graphics.Path();
+            thumb.moveTo(x, y + h - Ui.dp(getContext(), 1)); thumb.lineTo(x - Ui.dp(getContext(), 7), y + h + Ui.dp(getContext(), 9)); thumb.lineTo(x + Ui.dp(getContext(), 7), y + h + Ui.dp(getContext(), 9)); thumb.close();
+            paint.setColor(0xFFD8D8D8); canvas.drawPath(thumb, paint);
         }
 
-        private boolean isRingTouch(float x, float y) {
-            float distance = (float) Math.hypot(x - cx, y - cy);
-            float inner = ringRadius - ringWidth * 0.58f;
-            float outer = ringRadius + ringWidth * 0.58f;
-            return distance >= inner && distance <= outer;
-        }
-
-        private void updateFrom(float x, float y) {
-            geometry();
-            float dx = x - cx, dy = y - cy;
-            if (trackingRing) {
-                // Keep the gesture captured by the ring, even when the pointer leaves its bounds.
-                hue = (float) ((Math.toDegrees(Math.atan2(dy, dx)) + 360.0) % 360.0);
-            } else {
-                // Keep the gesture captured by the diamond and clamp to its edge.
-                float nx = dx / diamondRadius, ny = dy / diamondRadius;
-                float total = Math.abs(nx) + Math.abs(ny);
-                if (total > 1f) { nx /= total; ny /= total; }
-                saturation = Math.max(0f, Math.min(1f, (nx + 1f) * 0.5f));
-                value = Math.max(0f, Math.min(1f, (1f - ny) * 0.5f));
-            }
-            dirty = true;
-            preview.accept(Color.HSVToColor(new float[] {hue, saturation, value}));
-            invalidate();
+        private void move(float x) {
+            float fraction = Math.max(0, Math.min(1, (x - Ui.dp(getContext(), 2)) / Math.max(1, getWidth() - Ui.dp(getContext(), 4))));
+            value = fraction; change.onChange(value); invalidate();
         }
 
         @Override public boolean onTouchEvent(android.view.MotionEvent event) {
             switch (event.getActionMasked()) {
-                case android.view.MotionEvent.ACTION_DOWN:
-                    geometry();
-                    tracking = true; dirty = false;
-                    trackingRing = isRingTouch(event.getX(), event.getY());
-                    getParent().requestDisallowInterceptTouchEvent(true);
-                    updateFrom(event.getX(), event.getY());
-                    return true;
-                case android.view.MotionEvent.ACTION_MOVE:
-                    if (tracking) { updateFrom(event.getX(), event.getY()); return true; }
-                    return false;
-                case android.view.MotionEvent.ACTION_UP:
-                    if (tracking) {
-                        updateFrom(event.getX(), event.getY());
-                        tracking = false;
-                        getParent().requestDisallowInterceptTouchEvent(false);
-                        if (dirty) committed.accept(Color.HSVToColor(new float[] {hue, saturation, value}));
-                        performClick();
-                        return true;
-                    }
-                    return false;
-                case android.view.MotionEvent.ACTION_CANCEL:
-                    tracking = false; dirty = false;
-                    getParent().requestDisallowInterceptTouchEvent(false);
-                    invalidate();
-                    return true;
+                case android.view.MotionEvent.ACTION_DOWN: tracking = true; getParent().requestDisallowInterceptTouchEvent(true); move(event.getX()); return true;
+                case android.view.MotionEvent.ACTION_MOVE: if (tracking) { move(event.getX()); return true; } return false;
+                case android.view.MotionEvent.ACTION_UP: if (tracking) { move(event.getX()); tracking = false; getParent().requestDisallowInterceptTouchEvent(false); release.run(); performClick(); return true; } return false;
+                case android.view.MotionEvent.ACTION_CANCEL: tracking = false; getParent().requestDisallowInterceptTouchEvent(false); return true;
                 default: return true;
             }
         }
-
         @Override public boolean performClick() { super.performClick(); return true; }
-
-        @Override protected void onDetachedFromWindow() {
-            if (fieldBitmap != null) { fieldBitmap.recycle(); fieldBitmap = null; }
-            super.onDetachedFromWindow();
-        }
     }
 
     private View stat(String label, String value) {

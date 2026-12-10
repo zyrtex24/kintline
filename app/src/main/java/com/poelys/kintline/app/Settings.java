@@ -79,6 +79,27 @@ public final class Settings {
         prefs(c).edit().putBoolean("use_launcher_app_icons", enabled).apply();
     }
 
+    /** User-defined accent swatches, stored as comma-separated six-digit RGB values. */
+    public static List<Integer> customAccents(Context c) {
+        String raw = prefs(c).getString("custom_accents", "");
+        List<Integer> colours = new ArrayList<>();
+        for (String item : raw.split(",")) {
+            try {
+                if (!item.trim().isEmpty()) colours.add(0xFF000000 | (Integer.parseInt(item.trim(), 16) & 0xFFFFFF));
+            } catch (NumberFormatException ignored) { }
+        }
+        return colours;
+    }
+
+    public static void setCustomAccents(Context c, List<Integer> colours) {
+        StringBuilder raw = new StringBuilder();
+        for (int colour : colours) {
+            if (raw.length() > 0) raw.append(',');
+            raw.append(String.format(java.util.Locale.US, "%06X", colour & 0xFFFFFF));
+        }
+        prefs(c).edit().putString("custom_accents", raw.toString()).apply();
+    }
+
     public static List<String> buttons(Context c) {
         String s = prefs(c).getString("buttons", DEFAULT_BUTTONS);
         List<String> out = new ArrayList<>();
