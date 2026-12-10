@@ -3,6 +3,8 @@
 
 package com.poelys.kintline.app;
 
+import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -59,6 +61,12 @@ final class PanelRenderer {
         Bitmap icon;
         boolean mono;
         boolean launcher;
+    }
+
+    private final Resources resources;
+
+    PanelRenderer(Context context) {
+        resources = context.getResources();
     }
 
     // Inputs.
@@ -601,7 +609,7 @@ final class PanelRenderer {
     private void battery(Canvas c, RectF r, boolean v) {
         if (battery < 0) return;
         boolean low = lowBattery();
-        String label = (low ? "! " : charging ? "+ " : "") + battery + "%";
+        String label = (low ? "!" : charging ? "+" : "") + battery + "%";
         int color = charging ? 0xFF39FF5A : low ? 0xFFFF3B30 : accent;
         float size = Math.max(1f, (v ? r.width() * 0.15f : r.height() * 0.2f) + batteryAdjustment);
         TextPaint tp = text(size, color, false);
@@ -723,7 +731,7 @@ final class PanelRenderer {
                 c.drawCircle(cr.centerX(), cr.centerY(), side * 0.42f, p);
             }
             float iconBase = v ? r.width() : r.height();
-            Glyphs.draw(c, glyphs[i], cr.centerX(), cr.centerY(), Math.max(1f, iconBase * 0.38f + controlAdjustment),
+            Glyphs.draw(resources, c, glyphs[i], cr.centerX(), cr.centerY(), Math.max(1f, iconBase * 0.38f + controlAdjustment),
                     i == 1 || down ? accent : foregroundInk(), false);
             hits.add(new Hit(cr, ids[i]));
         }
@@ -769,7 +777,7 @@ final class PanelRenderer {
         boolean down = id.equals(pressed);
         boolean active = id.equals("torch") && torchOn;
         pressedDisc(c, r, id);
-        Glyphs.draw(c, id, r.centerX(), r.centerY(), Math.max(1f, size + controlAdjustment), down || active ? accent : foregroundInk(), active);
+        Glyphs.draw(resources, c, id, r.centerX(), r.centerY(), Math.max(1f, size + controlAdjustment), down || active ? accent : foregroundInk(), active);
         hits.add(new Hit(r, id));
     }
 
@@ -806,7 +814,8 @@ final class PanelRenderer {
             p.setColor(accent);
             c.drawRoundRect(box, side * 0.08f, side * 0.08f, p);
         }
-        Glyphs.draw(c, id, r.centerX(), r.centerY(), Math.max(1f, side * 0.38f + controlAdjustment),
+        Glyphs.draw(resources, c, id.equals("torch") ? (on ? "qs_torch_on" : "qs_torch_off") : id,
+                r.centerX(), r.centerY(), Math.max(1f, side * 0.38f + controlAdjustment),
                 on || down ? accent : midInk(), on && id.equals("torch"));
         hits.add(new Hit(r, hit));
     }
