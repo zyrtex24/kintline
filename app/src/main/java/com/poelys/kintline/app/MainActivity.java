@@ -20,6 +20,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Vibrator;
+import android.os.VibrationEffect;
 import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
@@ -27,6 +29,7 @@ import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.text.InputType;
+import android.text.InputFilter;
 import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -403,9 +406,19 @@ public final class MainActivity extends Activity {
         hex.setTextSize(14);
         hex.setTextColor(Ui.TEXT);
         hex.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        // Keep a normal text keyboard so A-F are available; filter input to hexadecimal only.
         hex.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        hex.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789ABCDEFabcdef"));
-        hex.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(6)});
+        hex.setFilters(new InputFilter[] {
+                new InputFilter.LengthFilter(6),
+                (source, start, end, dest, dstart, dend) -> {
+                    StringBuilder accepted = new StringBuilder();
+                    for (int i = start; i < end; i++) {
+                        char ch = source.charAt(i);
+                        if ((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'F') || (ch >= 'a' && ch <= 'f')) accepted.append(ch);
+                    }
+                    return accepted.length() == end - start ? null : accepted.toString();
+                }
+        });
         hex.setImeOptions(EditorInfo.IME_ACTION_DONE);
         hex.setPadding(Ui.dp(this, 27), 0, Ui.dp(this, 6), 0);
         hex.setBackgroundColor(Color.TRANSPARENT);
@@ -525,36 +538,67 @@ public final class MainActivity extends Activity {
         final Runnable[] refreshCustom = new Runnable[1];
         refreshCustom[0] = () -> {
             customRow.removeAllViews();
-            final long[] downAt = new long[1];
             for (int colour : Settings.customAccents(this)) {
                 View swatch = colourSwatch(colour, false);
+                final boolean[] overwritten = {false};
+                final boolean[] deleted = {false};
+                final Runnable[] overwriteTask = new Runnable[1];
+                final Runnable[] deleteTask = new Runnable[1];
+
+                overwriteTask[0] = () -> {
+                    if (!swatch.isAttachedToWindow() || deleted[0]) return;
+                    List<Integer> list = Settings.customAccents(MainActivity.this);
+                    int at = customRow.indexOfChild(swatch);
+                    if (at < 0 || at >= list.size()) return;
+                    int current = hslToColor(values[0], values[1], values[2]);
+                    list.set(at, current);
+                    Settings.setCustomAccents(MainActivity.this, list);
+                    overwritten[0] = true;
+                    swatch.setBackground(Ui.rect(current, Ui.EDGE, 1, 3, MainActivity.this));
+                    presetVibrate(swatch, 35);
+                    Toast.makeText(MainActivity.this, "Custom preset overwritten", Toast.LENGTH_SHORT).show();
+                };
+                deleteTask[0] = () -> {
+                    if (!swatch.isAttachedToWindow() || deleted[0]) return;
+                    List<Integer> list = Settings.customAccents(MainActivity.this);
+                    int at = customRow.indexOfChild(swatch);
+                    if (at < 0 || at >= list.size()) return;
+                    list.remove(at);
+                    Settings.setCustomAccents(MainActivity.this, list);
+                    deleted[0] = true;
+                    presetVibrate(swatch, 95);
+                    refreshCustom[0].run();
+                    Toast.makeText(MainActivity.this, "Custom preset deleted", Toast.LENGTH_SHORT).show();
+                };
+
                 swatch.setOnTouchListener((view, event) -> {
-                    if (event.getAction() == android.view.MotionEvent.ACTION_UP) {
-                        long held = android.os.SystemClock.uptimeMillis() - downAt[0];
-                        List<Integer> list = Settings.customAccents(this);
-                        int at = customRow.indexOfChild(swatch);
-                        if (at < 0 || at >= list.size()) return true;
-                        if (held >= 1200) {
-                            list.remove(at);
-                            Settings.setCustomAccents(this, list);
-                            refreshCustom[0].run();
-                            Toast.makeText(this, "Custom preset deleted", Toast.LENGTH_SHORT).show();
-                        } else if (held >= 500) {
-                            list.set(at, hslToColor(values[0], values[1], values[2]));
-                            Settings.setCustomAccents(this, list);
-                            refreshCustom[0].run();
-                            Toast.makeText(this, "Custom preset overwritten", Toast.LENGTH_SHORT).show();
-                        } else {
-                            updateColour.accept(list.get(at));
-                            commit.run();
-                        }
-                        return true;
+                    switch (event.getAction()) {
+                        case android.view.MotionEvent.ACTION_DOWN:
+                            overwritten[0] = false;
+                            deleted[0] = false;
+                            main.postDelayed(overwriteTask[0], 1500);
+                            main.postDelayed(deleteTask[0], 3000);
+                            return true;
+                        case android.view.MotionEvent.ACTION_UP:
+                            main.removeCallbacks(overwriteTask[0]);
+                            main.removeCallbacks(deleteTask[0]);
+                            if (!overwritten[0] && !deleted[0]) {
+                                List<Integer> list = Settings.customAccents(MainActivity.this);
+                                int at = customRow.indexOfChild(swatch);
+                                if (at >= 0 && at < list.size()) {
+                                    updateColour.accept(list.get(at));
+                                    commit.run();
+                                    build();
+                                }
+                            }
+                            return true;
+                        case android.view.MotionEvent.ACTION_CANCEL:
+                            main.removeCallbacks(overwriteTask[0]);
+                            main.removeCallbacks(deleteTask[0]);
+                            return true;
+                        default:
+                            return true;
                     }
-                    if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
-                        downAt[0] = android.os.SystemClock.uptimeMillis();
-                        return true;
-                    }
-                    return event.getAction() == android.view.MotionEvent.ACTION_MOVE;
                 });
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26));
                 lp.rightMargin = Ui.dp(this, 7);
@@ -581,6 +625,28 @@ public final class MainActivity extends Activity {
         TextView guide = Ui.body(this, "Press + to add current color. Tap to apply it. Hold to overwrite it. Hold longer to delete it.");
         guide.setPadding(0, Ui.dp(this, 10), 0, 0);
         c.addView(guide);
+    }
+
+    /** Distinct short/long haptic confirmation for custom-preset hold actions. */
+    private void presetVibrate(View view, long durationMs) {
+        try {
+            Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (vibrator == null || !vibrator.hasVibrator()) {
+                view.performHapticFeedback(durationMs >= 80
+                        ? android.view.HapticFeedbackConstants.LONG_PRESS
+                        : android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                return;
+            }
+            if (Build.VERSION.SDK_INT >= 26) {
+                vibrator.vibrate(VibrationEffect.createOneShot(durationMs, VibrationEffect.DEFAULT_AMPLITUDE));
+            } else {
+                vibrator.vibrate(durationMs);
+            }
+        } catch (SecurityException ignored) {
+            view.performHapticFeedback(durationMs >= 80
+                    ? android.view.HapticFeedbackConstants.LONG_PRESS
+                    : android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+        }
     }
 
     private View colourSwatch(int colour, boolean selected) {
