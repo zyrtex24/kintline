@@ -301,7 +301,7 @@ public final class MainActivity extends Activity {
      */
     private void contentSizeCard() {
         LinearLayout c = section("Icon & text sizes");
-        c.addView(Ui.body(this, "Enter an additive size adjustment. Use px or dp; positive values enlarge, negative values reduce, and 0 keeps the original size."));
+        c.addView(Ui.body(this, "Enter an additive size adjustment in dp; positive values enlarge, negative values reduce, and 0 keeps the original size."));
 
         TextView iconHeading = Ui.label(this, "ICONS");
         iconHeading.setTextColor(conf.accent);
@@ -341,7 +341,7 @@ public final class MainActivity extends Activity {
         field.setTextSize(14);
         field.setTextColor(conf.accent);
         field.setHintTextColor(Ui.SUB);
-        field.setHint("e.g. +2dp, -1px, 0");
+        field.setHint("e.g. +2dp, -1dp, 0");
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         field.setImeOptions(EditorInfo.IME_ACTION_DONE);
         field.setText(Settings.sizeAdjustment(this, key));
@@ -352,12 +352,12 @@ public final class MainActivity extends Activity {
         Runnable save = () -> {
             String value = field.getText().toString().trim();
             if (value.isEmpty()) value = "0dp";
-            if (value.matches("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)(dp|px)?")) {
+            if (value.matches("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)(dp)?")) {
                 Settings.setSizeAdjustment(this, key, value);
                 field.setError(null);
                 PanelService.refresh(this);
             } else {
-                field.setError("Enter a number followed by px or dp");
+                field.setError("Enter a number in dp, e.g. +2dp or -1dp");
             }
         };
         field.setOnEditorActionListener((v, actionId, event) -> {
@@ -394,7 +394,6 @@ public final class MainActivity extends Activity {
                 colour -> hex.setText(String.format(java.util.Locale.US, "#%06X", colour & 0xFFFFFF)),
                 colour -> {
                     apply(k -> k.accent = colour);
-                    build();
                 });
         LinearLayout.LayoutParams wheelLp = new LinearLayout.LayoutParams(Ui.dp(this, 260), Ui.dp(this, 260));
         wheelLp.gravity = Gravity.CENTER_HORIZONTAL;
@@ -465,7 +464,7 @@ public final class MainActivity extends Activity {
                         if (Math.abs(nx) + Math.abs(ny) > 1f) pixels[y * side + x] = Color.TRANSPARENT;
                         else {
                             hsv[1] = Math.max(0f, Math.min(1f, (nx + 1f) * 0.5f));
-                            hsv[2] = Math.max(0f, Math.min(1f, 1f - Math.max(0f, ny)));
+                            hsv[2] = Math.max(0f, Math.min(1f, (1f - ny) * 0.5f));
                             pixels[y * side + x] = Color.HSVToColor(hsv);
                         }
                     }
@@ -484,7 +483,7 @@ public final class MainActivity extends Activity {
 
             // White/black selector rings remain visible on both light and dark colors.
             float sx = (saturation * 2f - 1f) * diamondRadius;
-            float sy = (1f - value) * diamondRadius;
+            float sy = (1f - 2f * value) * diamondRadius;
             float shrink = Math.abs(sx) + Math.abs(sy);
             if (shrink > diamondRadius) { sx *= diamondRadius / shrink; sy *= diamondRadius / shrink; }
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(Ui.dp(getContext(), 3));
@@ -513,7 +512,7 @@ public final class MainActivity extends Activity {
                 float total = Math.abs(nx) + Math.abs(ny);
                 if (total > 1f) { nx /= total; ny /= total; }
                 saturation = Math.max(0f, Math.min(1f, (nx + 1f) * 0.5f));
-                value = Math.max(0f, Math.min(1f, 1f - Math.max(0f, ny)));
+                value = Math.max(0f, Math.min(1f, (1f - ny) * 0.5f));
             }
             dirty = true;
             preview.accept(Color.HSVToColor(new float[] {hue, saturation, value}));

@@ -519,12 +519,12 @@ final class PanelRenderer {
     }
 
     /** Base cells stay compact; they grow only when scaled artwork would exceed the safe inset. */
-    private static float contentCell(String kind, float s, boolean v, float adjustmentPx) {
+    private static float contentCell(String kind, float s, boolean v, float adjustmentDp) {
         float base = cell(kind, s, v);
         float safeFraction = 0.84f;
         float requestedGlyph = kind.equals("apps")
-                ? Math.max(1f, base * 0.58f + adjustmentPx)
-                : Math.max(1f, s * 0.38f + adjustmentPx);
+                ? Math.max(1f, base * 0.58f + adjustmentDp)
+                : Math.max(1f, s * 0.38f + adjustmentDp);
         // Grow only when the requested glyph would breach its safe inset; no scale-based padding.
         return Math.max(base, requestedGlyph / safeFraction);
     }
@@ -615,7 +615,7 @@ final class PanelRenderer {
         for (int i = 0; i < Math.min(max, notifications.size()); i++) {
             NotifListener.Item n = notifications.get(i);
             RectF ir = v ? new RectF(r.left, pos, r.right, pos + ic) : new RectF(pos, r.top, pos + ic, r.bottom);
-            icon(c, n, ir, Math.max(1f, s * (v ? 0.5336f : 0.551f) + appIconAdjustment), "notif:" + n.key);
+            icon(c, n, ir, Math.max(1f, s * 0.48f + appIconAdjustment), "notif:" + n.key);
             pos += ic;
         }
         int extra = notifications.size() - max;

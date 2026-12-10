@@ -91,33 +91,31 @@ public final class Settings {
     }
 
     // Per-element size adjustments are additive offsets, not scale factors.
-    // Values are stored as user-entered strings such as "+2dp", "-1px", or "0".
+    // Values are stored as user-entered offsets such as "+2dp", "-1dp", or "0".
     public static String sizeAdjustment(Context c, String key) {
         return prefs(c).getString("size_adjust_" + key, "0dp");
     }
     public static void setSizeAdjustment(Context c, String key, String value) {
         prefs(c).edit().putString("size_adjust_" + key, value == null ? "0dp" : value.trim()).apply();
     }
-    public static float sizeAdjustmentPx(Context c, String key) {
+    public static float sizeAdjustmentDp(Context c, String key) {
         String value = sizeAdjustment(c, key).trim().toLowerCase(java.util.Locale.ROOT);
         try {
-            boolean dp = value.endsWith("dp");
-            boolean px = value.endsWith("px");
-            String number = value.replaceAll("(dp|px)$", "").trim();
+            String number = value.replaceAll("dp$", "").trim();
             float amount = Float.parseFloat(number);
             if (!Float.isFinite(amount)) return 0f;
-            return dp ? amount * c.getResources().getDisplayMetrics().density : amount;
+            return amount * c.getResources().getDisplayMetrics().density;
         } catch (RuntimeException ignored) {
             return 0f;
         }
     }
 
-    public static float appIconAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "app_icons"); }
-    public static float controlAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "controls"); }
-    public static float clockAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "clock"); }
-    public static float batteryAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "battery"); }
-    public static float notificationAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "notification"); }
-    public static float playerTextAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "player_text"); }
+    public static float appIconAdjustmentDp(Context c) { return sizeAdjustmentDp(c, "app_icons"); }
+    public static float controlAdjustmentDp(Context c) { return sizeAdjustmentDp(c, "controls"); }
+    public static float clockAdjustmentDp(Context c) { return sizeAdjustmentDp(c, "clock"); }
+    public static float batteryAdjustmentDp(Context c) { return sizeAdjustmentDp(c, "battery"); }
+    public static float notificationAdjustmentDp(Context c) { return sizeAdjustmentDp(c, "notification"); }
+    public static float playerTextAdjustmentDp(Context c) { return sizeAdjustmentDp(c, "player_text"); }
 
     /** Whether the strip shows messages (the Messages block is on it). */
     public static boolean showNotifications(Context c) {
