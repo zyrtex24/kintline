@@ -81,31 +81,34 @@ public final class Settings {
         prefs(c).edit().putString("buttons", String.join(",", buttons)).apply();
     }
 
-    // Independent content sizing: these values scale drawn glyphs/text only, never widget bounds.
-    private static float contentScale(Context c, String key) {
-        return Math.max(0.60f, Math.min(1.60f, prefs(c).getFloat(key, 1f)));
+    // Per-element size adjustments are additive offsets, not scale factors.
+    // Values are stored as user-entered strings such as "+2dp", "-1px", or "0".
+    public static String sizeAdjustment(Context c, String key) {
+        return prefs(c).getString("size_adjust_" + key, "0dp");
     }
-    private static void setContentScale(Context c, String key, float scale) {
-        prefs(c).edit().putFloat(key, Math.max(0.60f, Math.min(1.60f, scale))).apply();
+    public static void setSizeAdjustment(Context c, String key, String value) {
+        prefs(c).edit().putString("size_adjust_" + key, value == null ? "0dp" : value.trim()).apply();
     }
-    public static float appIconScale(Context c) { return contentScale(c, "content_icon_scale"); }
-    public static void setAppIconScale(Context c, float v) { setContentScale(c, "content_icon_scale", v); }
-    public static float controlScale(Context c) { return contentScale(c, "content_control_scale"); }
-    public static void setControlScale(Context c, float v) { setContentScale(c, "content_control_scale", v); }
-    public static boolean useLauncherAppIcons(Context c) { return prefs(c).getBoolean("launcher_app_icons", false); }
-    public static void setUseLauncherAppIcons(Context c, boolean enabled) {
-        prefs(c).edit().putBoolean("launcher_app_icons", enabled).apply();
+    public static float sizeAdjustmentPx(Context c, String key) {
+        String value = sizeAdjustment(c, key).trim().toLowerCase(java.util.Locale.ROOT);
+        try {
+            boolean dp = value.endsWith("dp");
+            boolean px = value.endsWith("px");
+            String number = value.replaceAll("(dp|px)$", "").trim();
+            float amount = Float.parseFloat(number);
+            if (!Float.isFinite(amount)) return 0f;
+            return dp ? amount * c.getResources().getDisplayMetrics().density : amount;
+        } catch (RuntimeException ignored) {
+            return 0f;
+        }
     }
-    public static float clockTextScale(Context c) { return contentScale(c, "content_clock_text_scale"); }
-    public static void setClockTextScale(Context c, float v) { setContentScale(c, "content_clock_text_scale", v); }
-    public static float batteryTextScale(Context c) { return contentScale(c, "content_battery_text_scale"); }
-    public static void setBatteryTextScale(Context c, float v) { setContentScale(c, "content_battery_text_scale", v); }
-    public static float notificationTextScale(Context c) { return contentScale(c, "content_notification_text_scale"); }
-    public static void setNotificationTextScale(Context c, float v) { setContentScale(c, "content_notification_text_scale", v); }
-    public static float musicTitleScale(Context c) { return contentScale(c, "content_music_title_scale"); }
-    public static void setMusicTitleScale(Context c, float v) { setContentScale(c, "content_music_title_scale", v); }
-    public static float musicArtistScale(Context c) { return contentScale(c, "content_music_artist_scale"); }
-    public static void setMusicArtistScale(Context c, float v) { setContentScale(c, "content_music_artist_scale", v); }
+    
+    public static float appIconAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "app_icons"); }
+    public static float controlAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "controls"); }
+    public static float clockAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "clock"); }
+    public static float batteryAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "battery"); }
+    public static float notificationAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "notification"); }
+    public static float playerTextAdjustmentPx(Context c) { return sizeAdjustmentPx(c, "player_text"); }
 
     /** Whether the strip shows messages (the Messages block is on it). */
     public static boolean showNotifications(Context c) {

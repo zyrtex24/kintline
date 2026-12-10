@@ -25,6 +25,9 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
+import android.widget.EditText;
+import android.text.InputType;
+import android.view.inputmethod.EditorInfo;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -286,40 +289,75 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * Each slider changes only the corresponding drawn icon or text field. The strip block
+     * Each input field changes only the corresponding drawn icon or text field. The strip block
      * touch targets remain unchanged; list cells grow only when scaled artwork needs the room.
      */
     private void contentSizeCard() {
         LinearLayout c = section("Icon & text sizes");
-        c.addView(Ui.body(this, "Adjust individual contents. Containers grow only when larger icons need extra room. 100% is the default size."));
+        c.addView(Ui.body(this, "Enter an additive size adjustment. Use px or dp; positive values enlarge, negative values reduce, and 0 keeps the original size."));
+
+        TextView iconHeading = Ui.label(this, "ICONS");
+        iconHeading.setTextColor(conf.accent);
+        iconHeading.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
+        c.addView(iconHeading);
+
         Switch launcherIcons = Ui.toggle(this, "Use Launcher app icons", Settings.useLauncherAppIcons(this), conf.accent);
+        // Match the compact typography used by the individual size-setting labels.
+        launcherIcons.setTextColor(Ui.FAINT);
+        launcherIcons.setTextSize(11);
+        launcherIcons.setTypeface(android.graphics.Typeface.MONOSPACE);
+        launcherIcons.setLetterSpacing(0.14f);
         launcherIcons.setOnCheckedChangeListener((view, enabled) -> {
             Settings.setUseLauncherAppIcons(this, enabled);
             PanelService.refresh(this);
         });
         c.addView(launcherIcons);
-        addContentSize(c, "App Icons", Settings.appIconScale(this), Settings::setAppIconScale);
-        addContentSize(c, "QS & Buttons", Settings.controlScale(this), Settings::setControlScale);
-        addContentSize(c, "Clock", Settings.clockTextScale(this), Settings::setClockTextScale);
-        addContentSize(c, "Battery Percentage", Settings.batteryTextScale(this), Settings::setBatteryTextScale);
-        addContentSize(c, "Notification", Settings.notificationTextScale(this), Settings::setNotificationTextScale);
-        addContentSize(c, "Music Title", Settings.musicTitleScale(this), Settings::setMusicTitleScale);
-        addContentSize(c, "Music Artist", Settings.musicArtistScale(this), Settings::setMusicArtistScale);
+        addSizeAdjustment(c, "App Icons", "app_icons");
+        addSizeAdjustment(c, "QS & Buttons", "controls");
+
+        TextView textHeading = Ui.label(this, "TEXT");
+        textHeading.setTextColor(conf.accent);
+        textHeading.setPadding(0, Ui.dp(this, 18), 0, Ui.dp(this, 4));
+        c.addView(textHeading);
+        addSizeAdjustment(c, "Clock & Date", "clock");
+        addSizeAdjustment(c, "Battery Percent", "battery");
+        addSizeAdjustment(c, "Notification Text", "notification");
+        addSizeAdjustment(c, "Player Text", "player_text");
     }
 
-    private interface ScaleSetter { void set(android.content.Context context, float value); }
+    private void addSizeAdjustment(LinearLayout parent, String label, String key) {
+        TextView title = Ui.label(this, label);
+        title.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
+        parent.addView(title);
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setTextSize(14);
+        field.setTextColor(conf.accent);
+        field.setHintTextColor(Ui.SUB);
+        field.setHint("e.g. +2dp, -1px, 0");
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        field.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        field.setText(Settings.sizeAdjustment(this, key));
+        field.setSelectAllOnFocus(true);
+        parent.addView(field, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 44)));
 
-    private void addContentSize(LinearLayout parent, String label, float initial, ScaleSetter setter) {
-        TextView value = Ui.label(this, label + " · " + Math.round(initial * 100) + "%");
-        value.setPadding(0, Ui.dp(this, 12), 0, 0);
-        parent.addView(value);
-        // 0..100 maps to 60..160%; the persisted value is independent for each field.
-        SeekBar bar = slider(Math.round((initial - 0.60f) * 100), 100, progress -> {
-            float scale = 0.60f + progress / 100f;
-            setter.set(this, scale);
-            value.setText(label + " · " + Math.round(scale * 100) + "%");
-        }, progress -> PanelService.refresh(this));
-        parent.addView(bar);
+        Runnable save = () -> {
+            String value = field.getText().toString().trim();
+            if (value.isEmpty()) value = "0dp";
+            if (value.matches("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)(dp|px)?")) {
+                Settings.setSizeAdjustment(this, key, value);
+                field.setError(null);
+                PanelService.refresh(this);
+            } else {
+                field.setError("Enter a number followed by px or dp");
+            }
+        };
+        field.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) { save.run(); return true; }
+            return false;
+        });
+        field.setOnFocusChangeListener((v, focused) -> { if (!focused) save.run(); });
     }
 
     /** Preset colours remain available; Custom adds a hue ring and an SV diamond. */

@@ -84,9 +84,9 @@ final class PanelRenderer {
     private String bgKey = "";
     /** A video plays under the panel (drawn by the engine): leave its area see-through, only darkened. */
     boolean videoUnder;
-    // Per-element multipliers. They affect paint/glyph dimensions only, not block geometry.
-    float appIconScale = 1f, controlScale = 1f, clockTextScale = 1.1f, batteryTextScale = 1.1f;
-    float notificationTextScale = 1f, musicTitleScale = 1f, musicArtistScale = 1f;
+    // Additive per-element adjustments in physical pixels; zero preserves original dimensions.
+    float appIconAdjustment, controlAdjustment, clockAdjustment, batteryAdjustment;
+    float notificationAdjustment, playerTextAdjustment;
 
     final List<Hit> hits = new ArrayList<>();
 
@@ -501,29 +501,32 @@ final class PanelRenderer {
         if (editing && (id.equals("space") || id.equals("notifications"))) return s * 0.7f; // something to grab
         switch (id) {
             case "clock": {
-                TextPaint cp = text(s * (v ? 0.30f : 0.42f) * clockTextScale, accent, false);
+                TextPaint cp = text(Math.max(1f, s * (v ? 0.30f : 0.42f) + clockAdjustment), accent, false);
                 return v ? cp.getTextSize() * 2.25f : cp.measureText("00:00") + s * 0.12f;
             }
-            case "date": return v ? s * 0.17f * clockTextScale * 2.4f
-                    : text(s * 0.2f * clockTextScale, midInk(), false).measureText("WWW 00");
-            case "battery": return v ? s * 0.15f * batteryTextScale * 1.8f
-                    : text(s * 0.2f * batteryTextScale, accent, false).measureText("!100%");
+            case "date": return v ? Math.max(1f, s * 0.17f + clockAdjustment) * 2.4f
+                    : text(Math.max(1f, s * 0.2f + clockAdjustment), accent, false).measureText("WWW 00");
+            case "battery": return v ? Math.max(1f, s * 0.15f + batteryAdjustment) * 1.8f
+                    : text(Math.max(1f, s * 0.2f + batteryAdjustment), accent, false).measureText("!100%");
             case "player": return v
-                    ? s * 0.8f + s * 0.86f * 3 + s * 0.27f + s * 0.24f * (musicTitleScale + musicArtistScale)
-                    : s * 0.85f + s * 0.9f * 3 + s * 0.3f + s * 0.24f * (musicTitleScale + musicArtistScale);
-            case "apps": return apps.size() * contentCell(id, s, v, appIconScale);
-            case "tiles": return tiles.size() * contentCell(id, s, v, controlScale);
-            case "buttons": return buttons.size() * contentCell(id, s, v, controlScale);
+                    ? s * 0.8f + s * 0.86f * 3 + s * 0.27f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2
+                    : s * 0.85f + s * 0.9f * 3 + s * 0.3f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2;
+            case "apps": return apps.size() * contentCell(id, s, v, appIconAdjustment);
+            case "tiles": return tiles.size() * contentCell(id, s, v, controlAdjustment);
+            case "buttons": return buttons.size() * contentCell(id, s, v, controlAdjustment);
             default: return 0; // messages and spaces only take what is left
         }
     }
 
     /** Base cells stay compact; they grow only when scaled artwork would exceed the safe inset. */
-    private static float contentCell(String kind, float s, boolean v, float scale) {
+    private static float contentCell(String kind, float s, boolean v, float adjustmentPx) {
         float base = cell(kind, s, v);
-        float glyphFraction = kind.equals("apps") ? 0.58f : kind.equals("tiles") ? 0.38f : 0.42f;
         float safeFraction = 0.84f;
-        return Math.max(base, base * glyphFraction * scale / safeFraction);
+        float requestedGlyph = kind.equals("apps")
+                ? Math.max(1f, base * 0.58f + adjustmentPx)
+                : Math.max(1f, s * 0.38f + adjustmentPx);
+        // Grow only when the requested glyph would breach its safe inset; no scale-based padding.
+        return Math.max(base, requestedGlyph / safeFraction);
     }
 
     private static float cell(String kind, float s, boolean v) {
@@ -555,7 +558,7 @@ final class PanelRenderer {
         int hour = now.get(Calendar.HOUR_OF_DAY);
         if (!use24h) hour = hour % 12 == 0 ? 12 : hour % 12;
         String value = String.format(Locale.US, "%02d:%02d", hour, now.get(Calendar.MINUTE));
-        float size = (v ? r.width() * 0.30f : r.height() * 0.42f) * clockTextScale;
+        float size = Math.max(1f, (v ? r.width() * 0.30f : r.height() * 0.42f) + clockAdjustment);
         TextPaint tp = text(size, accent, false);
         tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
         tp.setLetterSpacing(0f);
@@ -572,8 +575,8 @@ final class PanelRenderer {
         Calendar now = Calendar.getInstance();
         String day = String.format(Locale.getDefault(), "%ta", now).toUpperCase(Locale.getDefault());
         String date = String.format(Locale.US, "%02d", now.get(Calendar.DAY_OF_MONTH));
-        float size = (v ? r.width() * 0.17f : r.height() * 0.2f) * clockTextScale;
-        TextPaint tp = text(size, midInk(), false);
+        float size = Math.max(1f, (v ? r.width() * 0.17f : r.height() * 0.2f) + clockAdjustment);
+        TextPaint tp = text(size, accent, false);
         tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
         tp.setLetterSpacing(0f);
         if (v) {
@@ -590,7 +593,7 @@ final class PanelRenderer {
         boolean low = lowBattery();
         String label = (low ? "! " : charging ? "+ " : "") + battery + "%";
         int color = charging ? 0xFF39FF5A : low ? 0xFFFF3B30 : accent;
-        float size = (v ? r.width() * 0.15f : r.height() * 0.2f) * batteryTextScale;
+        float size = Math.max(1f, (v ? r.width() * 0.15f : r.height() * 0.2f) + batteryAdjustment);
         TextPaint tp = text(size, color, false);
         if (v) {
             c.drawText(label, r.centerX(), r.centerY() + (tp.ascent() + tp.descent()) * -0.5f, tp);
@@ -612,12 +615,12 @@ final class PanelRenderer {
         for (int i = 0; i < Math.min(max, notifications.size()); i++) {
             NotifListener.Item n = notifications.get(i);
             RectF ir = v ? new RectF(r.left, pos, r.right, pos + ic) : new RectF(pos, r.top, pos + ic, r.bottom);
-            icon(c, n, ir, s * (v ? 0.31f : 0.34f) * controlScale, "notif:" + n.key);
+            icon(c, n, ir, Math.max(1f, s * (v ? 0.5336f : 0.551f) + appIconAdjustment), "notif:" + n.key);
             pos += ic;
         }
         int extra = notifications.size() - max;
         if (extra > 0) {
-            TextPaint et = text(s * 0.14f * notificationTextScale, midInk(), false);
+            TextPaint et = text(Math.max(1f, s * 0.14f + notificationAdjustment), accent, false);
             if (v) {
                 c.drawText("+" + extra, r.centerX(), pos + et.getTextSize(), et);
                 pos += et.getTextSize() * 1.6f;
@@ -632,9 +635,9 @@ final class PanelRenderer {
         if (t == null) return;
         if (v && r.bottom - pos > s * 1.2f) {
             verticalText(c, new RectF(r.left, pos, r.right, r.bottom), t.title.isEmpty() ? t.text : t.title,
-                    t.title.isEmpty() ? "" : t.text, "ticker", notificationTextScale, notificationTextScale);
+                    t.title.isEmpty() ? "" : t.text, "ticker", notificationAdjustment, notificationAdjustment);
         } else if (!v && r.right - pos > s * 2) {
-            horizontalText(c, new RectF(pos, r.top, r.right, r.bottom), t.title, t.text, "ticker", notificationTextScale, notificationTextScale);
+            horizontalText(c, new RectF(pos, r.top, r.right, r.bottom), t.title, t.text, "ticker", notificationAdjustment, notificationAdjustment);
         }
     }
 
@@ -654,7 +657,7 @@ final class PanelRenderer {
             art(c, art);
             hits.add(new Hit(art, "media:open"));
             RectF t = new RectF(r.left, r.top, r.right, art.top - s * 0.15f);
-            if (t.height() > s * 0.45f) verticalText(c, t, title, sub, "media:open", musicTitleScale, musicArtistScale);
+            if (t.height() > s * 0.45f) verticalText(c, t, title, sub, "media:open", playerTextAdjustment, playerTextAdjustment);
         } else {
             float s = r.height(), side = s * 0.8f;
             RectF art = new RectF(r.left, r.centerY() - side / 2, r.left + side, r.centerY() + side / 2);
@@ -663,7 +666,7 @@ final class PanelRenderer {
             float cell = s * 0.9f, bx = r.right - cell * 3;
             transport(c, new RectF(bx, r.top, r.right, r.bottom), false, playing);
             RectF t = new RectF(art.right + s * 0.2f, r.top, bx - s * 0.1f, r.bottom);
-            if (t.width() > s) horizontalText(c, t, title, sub, "media:open", musicTitleScale, musicArtistScale);
+            if (t.width() > s) horizontalText(c, t, title, sub, "media:open", playerTextAdjustment, playerTextAdjustment);
         }
     }
 
@@ -703,7 +706,8 @@ final class PanelRenderer {
                 p.setColor((accent & 0x00FFFFFF) | 0x33000000);
                 c.drawCircle(cr.centerX(), cr.centerY(), side * 0.42f, p);
             }
-            Glyphs.draw(c, glyphs[i], cr.centerX(), cr.centerY(), side * (i == 1 ? 0.3f : 0.32f) * controlScale,
+            float iconBase = v ? r.width() : r.height();
+            Glyphs.draw(c, glyphs[i], cr.centerX(), cr.centerY(), Math.max(1f, iconBase * 0.38f + controlAdjustment),
                     i == 1 || down ? accent : foregroundInk(), false);
             hits.add(new Hit(cr, ids[i]));
         }
@@ -711,9 +715,9 @@ final class PanelRenderer {
 
     private void list(Canvas c, String kind, RectF r, boolean v, float scale) {
         float s = v ? r.width() : r.height();
-        float contentScale = kind.equals("apps") ? appIconScale : controlScale;
+        float contentAdjustment = kind.equals("apps") ? appIconAdjustment : controlAdjustment;
         float baseCell = cell(kind, s, v) * scale;
-        float cell = contentCell(kind, s, v, contentScale) * scale;
+        float cell = contentCell(kind, s, v, contentAdjustment) * scale;
         int n = kind.equals("apps") ? apps.size() : kind.equals("tiles") ? tiles.size() : buttons.size();
         for (int i = 0; i < n; i++) {
             RectF cr = v ? new RectF(r.left, r.top + i * cell, r.right, r.top + (i + 1) * cell)
@@ -729,9 +733,9 @@ final class PanelRenderer {
             }
             float side = Math.min(cr.width(), cr.height());
             switch (kind) {
-                case "apps": app(c, apps.get(i), cr, baseCell * 0.58f * contentScale); break;
+                case "apps": app(c, apps.get(i), cr, Math.max(1f, baseCell * 0.58f + appIconAdjustment)); break;
                 case "tiles": tile(c, tiles.get(i), cr); break;
-                default: button(c, buttons.get(i), cr, baseCell * 0.42f);
+                default: button(c, buttons.get(i), cr, Math.max(1f, s * 0.38f));
             }
         }
     }
@@ -749,7 +753,7 @@ final class PanelRenderer {
         boolean down = id.equals(pressed);
         boolean active = id.equals("torch") && torchOn;
         pressedDisc(c, r, id);
-        Glyphs.draw(c, id, r.centerX(), r.centerY(), size * controlScale, down || active ? accent : foregroundInk(), active);
+        Glyphs.draw(c, id, r.centerX(), r.centerY(), Math.max(1f, size + controlAdjustment), down || active ? accent : foregroundInk(), active);
         hits.add(new Hit(r, id));
     }
 
@@ -786,7 +790,7 @@ final class PanelRenderer {
             p.setColor(accent);
             c.drawRoundRect(box, side * 0.08f, side * 0.08f, p);
         }
-        Glyphs.draw(c, id, r.centerX(), r.centerY(), side * 0.38f * controlScale,
+        Glyphs.draw(c, id, r.centerX(), r.centerY(), Math.max(1f, side * 0.38f + controlAdjustment),
                 on || down ? accent : midInk(), on && id.equals("torch"));
         hits.add(new Hit(r, hit));
     }
@@ -818,9 +822,9 @@ final class PanelRenderer {
     private void verticalText(Canvas c, RectF r, String first, String second, String hitId,
                               float firstScale, float secondScale) {
         boolean down = hitId.equals(pressed);
-        TextPaint tp = text(r.width() * 0.2f * firstScale, down ? accent : foregroundInk(), false);
+        TextPaint tp = text(Math.max(1f, r.width() * 0.2f + firstScale), accent, false);
         tp.setTextAlign(Paint.Align.LEFT);
-        TextPaint dim = text(r.width() * 0.2f * secondScale, down ? accent : midInk(), false);
+        TextPaint dim = text(Math.max(1f, r.width() * 0.2f + secondScale), accent, false);
         dim.setTextAlign(Paint.Align.LEFT);
         float len = r.height() - r.width() * 0.2f;
         String l1, l2;
@@ -851,9 +855,9 @@ final class PanelRenderer {
     private void horizontalText(Canvas c, RectF r, String first, String second, String hitId,
                                 float firstScale, float secondScale) {
         boolean down = hitId.equals(pressed);
-        TextPaint tp = text(r.height() * 0.22f * firstScale, down ? accent : foregroundInk(), false);
+        TextPaint tp = text(Math.max(1f, r.height() * 0.22f + firstScale), accent, false);
         tp.setTextAlign(Paint.Align.LEFT);
-        TextPaint dim = text(r.height() * 0.22f * secondScale, down ? accent : midInk(), false);
+        TextPaint dim = text(Math.max(1f, r.height() * 0.22f + secondScale), accent, false);
         dim.setTextAlign(Paint.Align.LEFT);
         String a = TextUtils.ellipsize(first == null ? "" : first, tp, r.width(), TextUtils.TruncateAt.END).toString();
         String b = TextUtils.ellipsize(second == null ? "" : second.replace('\n', ' '), dim, r.width(), TextUtils.TruncateAt.END).toString();
