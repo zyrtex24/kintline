@@ -383,7 +383,7 @@ final class PanelRenderer {
      * is too short (and drop what still doesn't fit); messages, the player and spaces share the rest.
      */
     private void layout(Canvas c, RectF a, boolean v) {
-        float s = v ? a.width() : a.height();
+        float s = Math.min(a.width(), a.height());
         float start = v ? a.top + s * 0.3f : a.left + s * 0.4f;
         float end = v ? a.bottom - s * 0.08f : a.right - s * 0.2f;
         float preferredGap = s * (v ? 0.25f : 0.3f);
@@ -509,7 +509,7 @@ final class PanelRenderer {
             case "battery": return v ? Math.max(1f, s * 0.15f + batteryAdjustment) * 1.8f
                     : text(Math.max(1f, s * 0.2f + batteryAdjustment), accent, false).measureText("!100%");
             case "player": return v
-                    ? s * 0.77f + s * 0.86f * 3 + s * 0.27f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2 - Ui.dp(context, 3)
+                    ? s * 0.77f + s * 0.86f * 3 + s * 0.27f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2 - 3f
                     : s * 0.82f + s * 0.9f * 3 + s * 0.3f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2;
             case "apps": return apps.size() * contentCell(id, s, v, appIconAdjustment);
             case "tiles": return tiles.size() * contentCell(id, s, v, controlAdjustment);
@@ -531,9 +531,9 @@ final class PanelRenderer {
 
     private static float cell(String kind, float s, boolean v) {
         switch (kind) {
-            case "apps": return s * (v ? 0.92f : 0.95f);
+            case "apps": return s * 0.92f;
             case "tiles": return s;
-            default: return s * (v ? 0.86f : 0.9f);
+            default: return s * 0.9f;
         }
     }
 
@@ -660,13 +660,19 @@ final class PanelRenderer {
             if (t.height() > s * 0.45f) verticalText(c, t, title, sub, "media:open", playerTextAdjustment, playerTextAdjustment);
         } else {
             float s = r.height(), side = s * 0.8f;
-            RectF art = new RectF(r.left, r.centerY() - side / 2, r.left + side, r.centerY() + side / 2);
+            float cell = s * 0.9f;
+            float controlsLeft = r.right - cell * 3f;
+            transport(c, new RectF(controlsLeft, r.top, r.right, r.bottom), false, playing);
+
+            float artRight = controlsLeft - s * 0.12f;
+            RectF art = new RectF(artRight - side, r.centerY() - side / 2,
+                    artRight, r.centerY() + side / 2);
             art(c, art);
             hits.add(new Hit(art, "media:open"));
-            float cell = s * 0.9f, bx = r.right - cell * 3;
-            transport(c, new RectF(bx, r.top, r.right, r.bottom), false, playing);
-            RectF t = new RectF(art.right + s * 0.2f, r.top, bx - s * 0.1f, r.bottom);
-            if (t.width() > s) horizontalText(c, t, title, sub, "media:open", playerTextAdjustment, playerTextAdjustment);
+            // Text occupies the remaining space to the left of the artwork and is right-aligned.
+            RectF t = new RectF(r.left, r.top, art.left - s * 0.2f, r.bottom);
+            if (t.width() > s) horizontalTextRight(c, t, title, sub, "media:open",
+                    playerTextAdjustment, playerTextAdjustment);
         }
     }
 
@@ -865,6 +871,22 @@ final class PanelRenderer {
         float textCenter = r.centerY() + r.height() * 0.055f;
         c.drawText(a, r.left, textCenter - gap * 0.55f, tp);
         c.drawText(b, r.left, textCenter + gap * 0.75f, dim);
+        hits.add(new Hit(r, hitId));
+    }
+
+    private void horizontalTextRight(Canvas c, RectF r, String first, String second, String hitId,
+                                     float firstScale, float secondScale) {
+        TextPaint tp = text(Math.max(1f, r.height() * 0.22f + firstScale), accent, false);
+        tp.setTextAlign(Paint.Align.RIGHT);
+        TextPaint dim = text(Math.max(1f, r.height() * 0.22f + secondScale), accent, false);
+        dim.setTextAlign(Paint.Align.RIGHT);
+        String a = TextUtils.ellipsize(first == null ? "" : first, tp, r.width(), TextUtils.TruncateAt.START).toString();
+        String b = TextUtils.ellipsize(second == null ? "" : second.replace('\n', ' '), dim,
+                r.width(), TextUtils.TruncateAt.START).toString();
+        float gap = Math.max(tp.getTextSize(), dim.getTextSize());
+        float textCenter = r.centerY() + r.height() * 0.055f;
+        c.drawText(a, r.right, textCenter - gap * 0.55f, tp);
+        c.drawText(b, r.right, textCenter + gap * 0.75f, dim);
         hits.add(new Hit(r, hitId));
     }
 
