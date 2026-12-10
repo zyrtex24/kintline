@@ -354,14 +354,14 @@ public final class MainActivity extends Activity {
         field.setTextColor(conf.accent);
         field.setHintTextColor(Ui.SUB);
         field.setHint("eg. 0, 1, -2, etc");
-        field.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        field.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED
                 | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         field.setImeOptions(EditorInfo.IME_ACTION_DONE);
         field.setSelectAllOnFocus(true);
         String stored = Settings.sizeAdjustment(this, key).trim().replaceFirst("(?i)dp$", "");
         field.setText(stored.isEmpty() ? "0" : stored);
-        field.setPadding(Ui.dp(this, 31), 0, Ui.dp(this, 8), 0);
+        field.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 36), 0);
         field.setBackgroundColor(Color.TRANSPARENT);
         field.setFilters(new InputFilter[] { new InputFilter.LengthFilter(8) });
         FrameLayout.LayoutParams inputLp = new FrameLayout.LayoutParams(-1, -1);
@@ -369,12 +369,12 @@ public final class MainActivity extends Activity {
 
         TextView unit = Ui.body(this, "dp");
         unit.setTextColor(Ui.SUB);
-        unit.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        unit.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         FrameLayout.LayoutParams unitLp = new FrameLayout.LayoutParams(Ui.dp(this, 27), -1,
-                Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        unitLp.leftMargin = Ui.dp(this, 9);
+                Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        unitLp.rightMargin = Ui.dp(this, 10);
         fieldBox.addView(unit, unitLp);
-        row.addView(fieldBox, new LinearLayout.LayoutParams(Ui.dp(this, 100), Ui.dp(this, 44)));
+        row.addView(fieldBox, new LinearLayout.LayoutParams(Ui.dp(this, 80), Ui.dp(this, 36)));
         parent.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(this, 50)));
 
         Runnable save = () -> {
@@ -449,7 +449,7 @@ public final class MainActivity extends Activity {
         hex.setBackgroundColor(Color.TRANSPARENT);
         FrameLayout.LayoutParams hexLp = new FrameLayout.LayoutParams(-1, -1);
         hexBox.addView(hex, hexLp);
-        hexColumn.addView(hexBox, new LinearLayout.LayoutParams(Ui.dp(this, 112), Ui.dp(this, 38)));
+        hexColumn.addView(hexBox, new LinearLayout.LayoutParams(Ui.dp(this, 92), Ui.dp(this, 38)));
         top.addView(hexColumn);
         c.addView(top);
 
