@@ -352,6 +352,9 @@ public final class MainActivity extends Activity {
         field.setSingleLine(true);
         field.setTextSize(14);
         field.setTextColor(conf.accent);
+        field.setIncludeFontPadding(false);
+        field.setMinHeight(0);
+        field.setMinimumHeight(0);
         field.setHintTextColor(Ui.SUB);
         field.setHint("0");
         field.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
@@ -369,6 +372,10 @@ public final class MainActivity extends Activity {
 
         TextView unit = Ui.body(this, "dp");
         unit.setTextColor(Ui.SUB);
+        // Remove Ui.body()'s paragraph bottom padding; otherwise "dp" sits too high
+        // and its descenders/bottom pixels can be clipped inside the pill.
+        unit.setIncludeFontPadding(false);
+        unit.setPadding(0, 0, 0, 0);
         unit.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         FrameLayout.LayoutParams unitLp = new FrameLayout.LayoutParams(Ui.dp(this, 20), -1,
                 Gravity.RIGHT | Gravity.CENTER_VERTICAL);
@@ -421,6 +428,10 @@ public final class MainActivity extends Activity {
         hexBox.setBackground(Ui.rect(Ui.WELL, Ui.RULE, 1, 2, this));
         TextView hexPrefix = Ui.body(this, "#");
         hexPrefix.setTextColor(Ui.TEXT);
+        // Ui.body() normally adds a large bottom padding for paragraph spacing.
+        // This is a compact inline prefix, so remove that padding and centre its font box.
+        hexPrefix.setIncludeFontPadding(false);
+        hexPrefix.setPadding(0, 0, 0, 0);
         hexPrefix.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         FrameLayout.LayoutParams prefixLp = new FrameLayout.LayoutParams(Ui.dp(this, 28), -1, Gravity.LEFT | Gravity.CENTER_VERTICAL);
         prefixLp.leftMargin = Ui.dp(this, 8);
@@ -430,6 +441,9 @@ public final class MainActivity extends Activity {
         hex.setText(String.format(java.util.Locale.US, "%06X", conf.accent & 0xFFFFFF));
         hex.setTextSize(14);
         hex.setTextColor(Ui.TEXT);
+        hex.setIncludeFontPadding(false);
+        hex.setMinHeight(0);
+        hex.setMinimumHeight(0);
         hex.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         // Keep a normal text keyboard so A-F are available; filter input to hexadecimal only.
         hex.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
