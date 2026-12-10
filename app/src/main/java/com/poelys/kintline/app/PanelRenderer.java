@@ -375,13 +375,13 @@ final class PanelRenderer {
 
     /** Blocks that take a share of whatever room is left. */
     static boolean isFlexible(String id) {
-        return flexWeight(id) > 0f;
+        return id.equals("notifications") || id.equals("space") || id.equals("player");
     }
 
-    /** Relative expansion priority: keep the player compact and give its spare room to messages. */
+    /** Weighted expansion: keep the player useful without letting it consume notification space. */
     private static float flexWeight(String id) {
         switch (id) {
-            case "player": return 0.25f;
+            case "player": return 0.75f;
             case "notifications":
             case "space": return 1.0f;
             default: return 0f;
@@ -520,8 +520,8 @@ final class PanelRenderer {
             case "battery": return v ? Math.max(1f, s * 0.15f + batteryAdjustment) * 1.8f
                     : text(Math.max(1f, s * 0.2f + batteryAdjustment), accent, false).measureText("!100%");
             case "player": return v
-                    ? s * 0.77f + s * 0.86f * 3 + s * 0.27f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 1.2f - 3f
-                    : s * 0.82f + s * 0.9f * 3 + s * 0.3f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 1.2f;
+                    ? s * 0.77f + s * 0.86f * 3 + s * 0.27f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2f - 3f
+                    : s * 0.82f + s * 0.9f * 3 + s * 0.3f + Math.max(1f, s * 0.24f + playerTextAdjustment) * 2f;
             case "apps": return apps.size() * contentCell(id, s, v, appIconAdjustment);
             case "tiles": return tiles.size() * contentCell(id, s, v, controlAdjustment);
             case "buttons": return buttons.size() * contentCell(id, s, v, controlAdjustment);
@@ -536,8 +536,8 @@ final class PanelRenderer {
         float requestedGlyph = kind.equals("apps")
                 ? Math.max(1f, base * 0.58f + adjustmentDp)
                 : Math.max(1f, s * 0.38f + adjustmentDp);
-        // Grow only when the requested glyph would breach its safe inset; no scale-based padding.
-        return Math.max(base, requestedGlyph / safeFraction);
+        // Let compact artwork use a compact cell; grow only when adjusted artwork needs more room.
+        return Math.max(base * 0.55f, requestedGlyph / safeFraction);
     }
 
     private static float cell(String kind, float s, boolean v) {

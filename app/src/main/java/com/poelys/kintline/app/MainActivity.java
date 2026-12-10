@@ -336,56 +336,56 @@ public final class MainActivity extends Activity {
     }
 
     private void addSizeAdjustment(LinearLayout parent, String label, String key) {
-        LinearLayout row = Ui.row(this);
-        row.setPadding(0, Ui.dp(this, 5), 0, Ui.dp(this, 5));
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, Ui.dp(this, 3), 0, Ui.dp(this, 3));
 
         TextView title = Ui.label(this, label);
-        title.setPadding(0, 0, 0, 0);
-        row.addView(title, new LinearLayout.LayoutParams(0, Ui.dp(this, 38), 1f));
+        title.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        title.setPadding(0, 0, Ui.dp(this, 8), 0);
+        row.addView(title, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
 
-        // The unit is a fixed suffix; only the signed numeric value is editable.
-        LinearLayout valueBox = Ui.row(this);
-        valueBox.setGravity(Gravity.CENTER_VERTICAL);
-        valueBox.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 9), 0);
-        valueBox.setBackground(Ui.rect(0xFF292929, 0, 0, 18, this));
-
+        FrameLayout fieldBox = new FrameLayout(this);
+        fieldBox.setBackground(Ui.rect(Ui.WELL, 0, 0, 24, this));
         EditText field = new EditText(this);
         field.setSingleLine(true);
         field.setTextSize(14);
         field.setTextColor(conf.accent);
         field.setHintTextColor(Ui.SUB);
         field.setHint("eg. 0, 1, -2, etc");
+        field.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
         field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED
                 | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        field.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789-."));
         field.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        field.setSelectAllOnFocus(true);
         String stored = Settings.sizeAdjustment(this, key).trim().replaceFirst("(?i)dp$", "");
         field.setText(stored.isEmpty() ? "0" : stored);
-        field.setSelectAllOnFocus(true);
-        field.setPadding(0, 0, 0, 0);
-        field.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
-        valueBox.addView(field, new LinearLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 36)));
+        field.setPadding(Ui.dp(this, 31), 0, Ui.dp(this, 8), 0);
+        field.setBackgroundColor(Color.TRANSPARENT);
+        field.setFilters(new InputFilter[] { new InputFilter.LengthFilter(8) });
+        FrameLayout.LayoutParams inputLp = new FrameLayout.LayoutParams(-1, -1);
+        fieldBox.addView(field, inputLp);
 
-        TextView unit = Ui.text(this, "dp", 12, Ui.SUB, Ui.SANS);
-        unit.setPadding(Ui.dp(this, 5), 0, 0, 0);
-        valueBox.addView(unit, new LinearLayout.LayoutParams(-2, Ui.dp(this, 36)));
-        row.addView(valueBox, new LinearLayout.LayoutParams(-2, Ui.dp(this, 36)));
-        parent.addView(row);
-
-        View rule = new View(this);
-        rule.setBackgroundColor(Ui.EDGE);
-        parent.addView(rule, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 1))));
+        TextView unit = Ui.body(this, "dp");
+        unit.setTextColor(Ui.SUB);
+        unit.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams unitLp = new FrameLayout.LayoutParams(Ui.dp(this, 27), -1,
+                Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        unitLp.leftMargin = Ui.dp(this, 9);
+        fieldBox.addView(unit, unitLp);
+        row.addView(fieldBox, new LinearLayout.LayoutParams(Ui.dp(this, 100), Ui.dp(this, 44)));
+        parent.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(this, 50)));
 
         Runnable save = () -> {
             String value = field.getText().toString().trim();
-            if (value.isEmpty()) value = "0";
-            if (value.matches("-?(\\d+(\\.\\d*)?|\\.\\d+)")) {
-                Settings.setSizeAdjustment(this, key, value);
+            if (value.isEmpty() || value.equals("+") || value.equals("-") || value.equals(".")) value = "0";
+            if (value.matches("[+-]?(\\d+(\\.\\d*)?|\\.\\d+)")) {
+                Settings.setSizeAdjustment(this, key, value + "dp");
                 field.setError(null);
                 PanelService.refresh(this);
             } else {
-                field.setError("Enter a number, e.g. 2 or -1.5");
+                field.setError("Enter a number, e.g. +2 or -1");
             }
         };
         field.setOnEditorActionListener((v, actionId, event) -> {
@@ -421,7 +421,7 @@ public final class MainActivity extends Activity {
         hexBox.setBackground(Ui.rect(Ui.WELL, Ui.RULE, 1, 2, this));
         TextView hexPrefix = Ui.body(this, "#");
         hexPrefix.setTextColor(Ui.TEXT);
-        hexPrefix.setGravity(Gravity.CENTER_VERTICAL);
+        hexPrefix.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         FrameLayout.LayoutParams prefixLp = new FrameLayout.LayoutParams(Ui.dp(this, 18), -1, Gravity.LEFT | Gravity.CENTER_VERTICAL);
         prefixLp.leftMargin = Ui.dp(this, 8);
         hexBox.addView(hexPrefix, prefixLp);
@@ -1121,10 +1121,8 @@ public final class MainActivity extends Activity {
         } else if (view instanceof Switch) {
             Switch toggle = (Switch) view;
             int[][] states = {{android.R.attr.state_checked}, {}};
-            toggle.setThumbTintList(new android.content.res.ColorStateList(states,
-                    new int[] {newAccent, 0xFF8A8A8A}));
             toggle.setTrackTintList(new android.content.res.ColorStateList(states,
-                    new int[] {Ui.TRACK, Ui.TRACK}));
+                    new int[] {newAccent, Ui.TRACK}));
         }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
