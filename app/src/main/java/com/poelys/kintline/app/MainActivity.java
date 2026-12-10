@@ -389,17 +389,29 @@ public final class MainActivity extends Activity {
 
         LinearLayout hexColumn = Ui.column(this);
         hexColumn.addView(Ui.label(this, "Color HEX"));
+        FrameLayout hexBox = new FrameLayout(this);
+        hexBox.setBackground(Ui.rect(Ui.WELL, Ui.RULE, 1, 2, this));
+        TextView hexPrefix = Ui.body(this, "#");
+        hexPrefix.setTextColor(Ui.TEXT);
+        hexPrefix.setGravity(Gravity.CENTER_VERTICAL);
+        FrameLayout.LayoutParams prefixLp = new FrameLayout.LayoutParams(Ui.dp(this, 18), -1, Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        prefixLp.leftMargin = Ui.dp(this, 8);
+        hexBox.addView(hexPrefix, prefixLp);
         EditText hex = new EditText(this);
         hex.setSingleLine(true);
-        hex.setText(String.format(java.util.Locale.US, "#%06X", conf.accent & 0xFFFFFF));
+        hex.setText(String.format(java.util.Locale.US, "%06X", conf.accent & 0xFFFFFF));
         hex.setTextSize(14);
         hex.setTextColor(Ui.TEXT);
-        hex.setGravity(Gravity.CENTER);
+        hex.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         hex.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        hex.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789ABCDEFabcdef"));
+        hex.setFilters(new android.text.InputFilter[] {new android.text.InputFilter.LengthFilter(6)});
         hex.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        hex.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
-        hex.setBackground(Ui.rect(Ui.WELL, Ui.RULE, 1, 2, this));
-        hexColumn.addView(hex, new LinearLayout.LayoutParams(Ui.dp(this, 112), Ui.dp(this, 38)));
+        hex.setPadding(Ui.dp(this, 27), 0, Ui.dp(this, 6), 0);
+        hex.setBackgroundColor(Color.TRANSPARENT);
+        FrameLayout.LayoutParams hexLp = new FrameLayout.LayoutParams(-1, -1);
+        hexBox.addView(hex, hexLp);
+        hexColumn.addView(hexBox, new LinearLayout.LayoutParams(Ui.dp(this, 112), Ui.dp(this, 38)));
         top.addView(hexColumn);
         c.addView(top);
 
@@ -418,17 +430,16 @@ public final class MainActivity extends Activity {
         Runnable syncUi = () -> {
             syncing[0] = true;
             int colour = hslToColor(values[0], values[1], values[2]);
-            hex.setText(String.format(java.util.Locale.US, "#%06X", colour & 0xFFFFFF));
+            hex.setText(String.format(java.util.Locale.US, "%06X", colour & 0xFFFFFF));
             for (int i = 0; i < 3; i++) {
                 bars[i].setValue(values[i] / (i == 0 ? 360f : 100f));
                 bars[i].setGradient(sliderGradient(i, values));
-                numberFields[i].setText(String.valueOf(Math.round(values[i])));
+                if (!numberFields[i].hasFocus()) numberFields[i].setText(String.valueOf(Math.round(values[i])));
             }
             syncing[0] = false;
         };
         java.util.function.IntConsumer updateColour = colour -> {
             int opaque = 0xFF000000 | (colour & 0xFFFFFF);
-            hex.setText(String.format(java.util.Locale.US, "#%06X", opaque & 0xFFFFFF));
             float[] hslValues = colorToHsl(opaque);
             values[0] = hslValues[0]; values[1] = hslValues[1]; values[2] = hslValues[2];
             syncUi.run();
@@ -442,9 +453,15 @@ public final class MainActivity extends Activity {
             final int index = i;
             LinearLayout line = Ui.row(this);
             ColorSlider bar = new ColorSlider(this, values[i] / (i == 0 ? 360f : 100f), sliderGradient(i, values), fraction -> {
+                // Keep the three HSL components independent while dragging. Converting the
+                // intermediate RGB colour back to HSL here quantises the untouched channels.
                 values[index] = fraction * (index == 0 ? 360f : 100f);
                 int colour = hslToColor(values[0], values[1], values[2]);
-                updateColour.accept(colour);
+                hex.setText(String.format(java.util.Locale.US, "%06X", colour & 0xFFFFFF));
+                for (int j = 0; j < 3; j++) {
+                    bars[j].setGradient(sliderGradient(j, values));
+                    if (!numberFields[j].hasFocus()) numberFields[j].setText(String.valueOf(Math.round(values[j])));
+                }
             }, () -> commit.run());
             bars[i] = bar;
             LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(0, Ui.dp(this, 34), 1f);
@@ -468,6 +485,7 @@ public final class MainActivity extends Activity {
                     int parsed = Integer.parseInt(raw);
                     values[index] = Math.max(0, Math.min(index == 0 ? 360 : 100, parsed));
                     syncUi.run();
+                    number.setText(String.valueOf(Math.round(values[index])));
                     commit.run();
                 } catch (NumberFormatException ignored) {
                     number.setError("Enter a number");
@@ -483,14 +501,14 @@ public final class MainActivity extends Activity {
         c.addView(hsl);
 
         Runnable applyHex = () -> {
-            String raw = hex.getText().toString().trim().replace("#", "");
+            String raw = hex.getText().toString().trim();
             if (raw.matches("(?i)[0-9a-f]{6}")) {
                 int colour = 0xFF000000 | Integer.parseInt(raw, 16);
                 updateColour.accept(colour);
                 commit.run();
                 hex.setError(null);
             } else {
-                hex.setError("Enter #RRGGBB");
+                hex.setError("Enter 6 HEX digits");
             }
         };
         hex.setOnEditorActionListener((v, actionId, event) -> {
@@ -507,28 +525,36 @@ public final class MainActivity extends Activity {
         final Runnable[] refreshCustom = new Runnable[1];
         refreshCustom[0] = () -> {
             customRow.removeAllViews();
+            final long[] downAt = new long[1];
             for (int colour : Settings.customAccents(this)) {
                 View swatch = colourSwatch(colour, false);
-                swatch.setOnClickListener(v -> {
-                    int current = hslToColor(values[0], values[1], values[2]);
-                    List<Integer> list = Settings.customAccents(this);
-                    int at = customRow.indexOfChild(swatch);
-                    if (at >= 0 && at < list.size()) {
-                        list.set(at, current);
-                        Settings.setCustomAccents(this, list);
-                        refreshCustom[0].run();
+                swatch.setOnTouchListener((view, event) -> {
+                    if (event.getAction() == android.view.MotionEvent.ACTION_UP) {
+                        long held = android.os.SystemClock.uptimeMillis() - downAt[0];
+                        List<Integer> list = Settings.customAccents(this);
+                        int at = customRow.indexOfChild(swatch);
+                        if (at < 0 || at >= list.size()) return true;
+                        if (held >= 1200) {
+                            list.remove(at);
+                            Settings.setCustomAccents(this, list);
+                            refreshCustom[0].run();
+                            Toast.makeText(this, "Custom preset deleted", Toast.LENGTH_SHORT).show();
+                        } else if (held >= 500) {
+                            list.set(at, hslToColor(values[0], values[1], values[2]));
+                            Settings.setCustomAccents(this, list);
+                            refreshCustom[0].run();
+                            Toast.makeText(this, "Custom preset overwritten", Toast.LENGTH_SHORT).show();
+                        } else {
+                            updateColour.accept(list.get(at));
+                            commit.run();
+                        }
+                        return true;
                     }
-                });
-                swatch.setOnLongClickListener(v -> {
-                    List<Integer> list = Settings.customAccents(this);
-                    int at = customRow.indexOfChild(swatch);
-                    if (at >= 0 && at < list.size()) {
-                        list.remove(at);
-                        Settings.setCustomAccents(this, list);
-                        refreshCustom[0].run();
-                        Toast.makeText(this, "Custom preset deleted", Toast.LENGTH_SHORT).show();
+                    if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                        downAt[0] = android.os.SystemClock.uptimeMillis();
+                        return true;
                     }
-                    return true;
+                    return event.getAction() == android.view.MotionEvent.ACTION_MOVE;
                 });
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26));
                 lp.rightMargin = Ui.dp(this, 7);
@@ -552,7 +578,7 @@ public final class MainActivity extends Activity {
         };
         c.addView(customRow);
         refreshCustom[0].run();
-        TextView guide = Ui.body(this, "H: 0–360° · S/L: 0–100. Values clamp to range; HEX and HSL stay in sync. Tap a built-in preset to use it. Press + to save the current colour; tap a custom square to overwrite it, or hold to delete it.");
+        TextView guide = Ui.body(this, "Press + to add current color. Tap to apply it. Hold to overwrite it. Hold longer to delete it.");
         guide.setPadding(0, Ui.dp(this, 10), 0, 0);
         c.addView(guide);
     }
@@ -616,7 +642,10 @@ public final class MainActivity extends Activity {
             paint.setShader(new android.graphics.LinearGradient(rect.left, 0, rect.right, 0, colours, null, android.graphics.Shader.TileMode.CLAMP));
             canvas.drawRoundRect(rect, h / 2, h / 2, paint); paint.setShader(null);
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(Ui.dp(getContext(), 1)); paint.setColor(0xFFE8E8E8); canvas.drawRoundRect(rect, h / 2, h / 2, paint); paint.setStyle(Paint.Style.FILL);
+            // Keep the triangle fully inside the view at both slider endpoints.
+            float halfThumb = Ui.dp(getContext(), 7);
             float x = rect.left + value * rect.width();
+            x = Math.max(halfThumb, Math.min(getWidth() - halfThumb, x));
             android.graphics.Path thumb = new android.graphics.Path();
             thumb.moveTo(x, y + h - Ui.dp(getContext(), 1)); thumb.lineTo(x - Ui.dp(getContext(), 7), y + h + Ui.dp(getContext(), 9)); thumb.lineTo(x + Ui.dp(getContext(), 7), y + h + Ui.dp(getContext(), 9)); thumb.close();
             paint.setColor(0xFFD8D8D8); canvas.drawPath(thumb, paint);
