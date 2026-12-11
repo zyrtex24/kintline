@@ -724,7 +724,7 @@ final class PanelRenderer {
         if (media != null && media.art != null) {
             c.drawBitmap(media.art, crop(media.art, r.width(), r.height(), 0.5f), r,
                     new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG));
-            } else {
+        } else {
             Drawable placeholder = resources.getDrawable(
                     com.poelys.kintline.R.drawable.player_emptycover, null).mutate();
             placeholder.setTint(dimInk());
@@ -758,7 +758,6 @@ final class PanelRenderer {
     private void list(Canvas c, String kind, RectF r, boolean v, float scale) {
         float s = BASE_BAR;
         float contentAdjustment = kind.equals("apps") ? appIconAdjustment : controlAdjustment;
-        float baseCell = cell(kind, s, v) * scale;
         float cell = contentCell(kind, s, v, contentAdjustment) * scale;
         int n = kind.equals("apps") ? apps.size() : kind.equals("tiles") ? tiles.size() : buttons.size();
         for (int i = 0; i < n; i++) {
