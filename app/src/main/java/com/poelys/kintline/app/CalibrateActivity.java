@@ -49,7 +49,7 @@ public final class CalibrateActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        Ui.dark(); // calibration is always dark, so the line stands out
+        Ui.dark(this); // calibration is always dark, with the app's JetBrains Mono font
         conf = Settings.conf(this);
         edge = conf.edge;
         WindowManager.LayoutParams lp = getWindow().getAttributes();
@@ -226,7 +226,7 @@ public final class CalibrateActivity extends Activity {
             super(c);
             line.setStrokeWidth(1);
             label.setColor(Ui.TEXT);
-            label.setTextSize(Ui.dp(c, 12));
+            label.setTypeface(Ui.MONO);
         }
 
         boolean vertical() {

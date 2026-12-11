@@ -2,6 +2,7 @@
 <resources>
     <!-- Light mode: the same panel on paper. (Dark mode is in values-night.) -->
     <style name="Theme.Kintline" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:fontFamily">@font/jetbrains_mono_nl_regular</item>
         <item name="android:windowBackground">@color/paper</item>
         <item name="android:colorBackground">@color/paper</item>
         <item name="android:statusBarColor">@color/paper</item>
@@ -15,6 +16,7 @@
 
     <!-- Calibration: always dark, whatever the phone's mode, so the line is easy to see. -->
     <style name="Theme.Kintline.Fullscreen" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:fontFamily">@font/jetbrains_mono_nl_regular</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorBackground">@android:color/black</item>
         <item name="android:colorAccent">#39FF5A</item>

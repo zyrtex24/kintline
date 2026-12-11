@@ -155,7 +155,7 @@ public final class Settings {
     }
 
     /** The blocks a strip can be built from. */
-    public static final String[] ALL_BLOCKS = {"clock", "date", "battery", "notifications", "player", "apps", "tiles", "buttons", "space"};
+    public static final String[] ALL_BLOCKS = {"clock", "date", "battery", "notifications", "player", "apps", "tiles", "buttons", "separator", "space"};
     public static final String LAYOUT_CUSTOM = "custom";
 
     public static String blockLabel(String id) {
@@ -168,6 +168,7 @@ public final class Settings {
             case "apps": return "Apps";
             case "tiles": return "Quick settings";
             case "buttons": return "Buttons";
+            case "separator": return "Separator";
             case "space": return "Space";
             default: return id;
         }

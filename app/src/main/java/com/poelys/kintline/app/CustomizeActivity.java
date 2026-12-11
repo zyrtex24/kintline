@@ -163,7 +163,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout row = Ui.row(this);
         for (String id : Settings.ALL_BLOCKS) {
-            if (blocks.contains(id) && !id.equals("space")) continue;
+            if (blocks.contains(id) && !id.equals("space") && !id.equals("separator")) continue;
             row.addView(Ui.button(this, "+ " + Settings.blockLabel(id), conf.accent, false, v -> {
                 List<String> now = Settings.blocks(this);
                 int at = selected >= 0 && selected < now.size() ? selected + 1 : now.size();
@@ -216,6 +216,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
             case "apps": appsOptions(c); break;
             case "tiles": tilesOptions(c); break;
             case "buttons": buttonsOptions(c); break;
+            case "separator": c.addView(Ui.body(this, "A thin divider line between neighbouring widgets. It takes up only the line's width.")); break;
             default: c.addView(Ui.body(this, "Empty room. Put it between blocks to push them apart."));
         }
         c.addView(Ui.gap(this, 16));

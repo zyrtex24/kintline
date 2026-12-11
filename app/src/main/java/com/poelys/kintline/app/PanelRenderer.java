@@ -64,14 +64,22 @@ final class PanelRenderer {
     }
 
     private final Resources resources;
+    private final Typeface widgetTypeface;
 
     // Widget geometry is calibrated to a 100px strip and stays fixed as the strip changes width.
     private static final float BASE_BAR = 100f;
     private static final float BASE_ICON = BASE_BAR * 0.4f;
     private static final float BASE_CELL = BASE_ICON / 0.6f;
+    // Widget typography is calibrated once and is identical in portrait and landscape.
+    private static final float CLOCK_TEXT = BASE_BAR * 0.30f;
+    private static final float DATE_TEXT = BASE_BAR * 0.17f;
+    private static final float BATTERY_TEXT = BASE_BAR * 0.15f;
+    private static final float TICKER_TEXT = BASE_BAR * 0.20f;
+    private static final float SEPARATOR_STROKE = 2f;
 
     PanelRenderer(Context context) {
         resources = context.getResources();
+        widgetTypeface = resources.getFont(com.poelys.kintline.R.font.jetbrains_mono_nl_regular);
     }
 
     // Inputs.
@@ -241,9 +249,7 @@ final class PanelRenderer {
         float mid = v ? a.centerX() : a.centerY();
 
         if (showDate) {
-            TextPaint tp = text(BASE_BAR * (v ? 0.15f : 0.2f), grey, false);
-            tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
-            tp.setLetterSpacing(0f);
+            TextPaint tp = text(DATE_TEXT, grey, false);
             String day = dayOfMonth();
             if (v) {
                 c.drawText(dayName(), mid, pos + tp.getTextSize(), tp);
@@ -261,7 +267,7 @@ final class PanelRenderer {
         if (showBattery) {
             String label = (lowBattery() ? "!" : charging ? "+" : "") + battery + "%";
             int batteryInk = charging ? 0xFF39FF5A : lowBattery() ? 0xFFFF3B30 : grey;
-            TextPaint tp = text(BASE_BAR * 0.14f, batteryInk, false);
+            TextPaint tp = text(BATTERY_TEXT, batteryInk, false);
             if (v) {
                 c.drawText(label, mid, pos + tp.getTextSize(), tp);
                 pos += tp.getTextSize() * 1.8f + s * 0.35f;
@@ -445,13 +451,17 @@ final class PanelRenderer {
             totalFlexWeight += flexWeight(id);
         }
 
+        int paddedBoundaries = 0;
+        for (int i = 0; i < n - 1; i++) {
+            if (!blocks.get(i).equals("separator") && !blocks.get(i + 1).equals("separator")) paddedBoundaries++;
+        }
         float gap = preferredGap;
-        if (n > 1 && fixed + lists * 0.55f > end - start) {
+        if (paddedBoundaries > 0 && fixed + lists * 0.55f > end - start) {
             gap = Math.max(0f, Math.min(preferredGap,
-                    (end - start - fixed - lists * 0.55f) / (n - 1)));
+                    (end - start - fixed - lists * 0.55f) / paddedBoundaries));
         }
 
-        float room = end - start - gap * Math.max(0, n - 1);
+        float room = end - start - gap * paddedBoundaries;
         // List cells never shrink with the bar. Items that do not fit are simply not drawn.
         float listScale = 1f;
         float extra = Math.max(0, room - fixed - lists * listScale);
@@ -469,7 +479,8 @@ final class PanelRenderer {
                 block(c, id, r, v, listScale);
                 if (editing) editFrame(c, id, i, r, v, s);
             }
-            pos += l + gap;
+            if (i < n - 1 && !id.equals("separator") && !blocks.get(i + 1).equals("separator")) pos += l + gap;
+            else pos += l;
         }
     }
 
@@ -548,13 +559,14 @@ final class PanelRenderer {
         if (editing && (id.equals("space") || id.equals("notifications"))) return s * 0.7f; // something to grab
         switch (id) {
             case "clock": {
-                TextPaint cp = text(Math.max(1f, BASE_BAR * (v ? 0.30f : 0.42f) + clockAdjustment), accent, false);
-                return v ? cp.getTextSize() * 2.25f : cp.measureText("00:00") + BASE_BAR * 0.12f;
+                TextPaint cp = text(Math.max(1f, CLOCK_TEXT + clockAdjustment), accent, false);
+                return v ? cp.getTextSize() * 2.25f : cp.measureText("0000");
             }
-            case "date": return v ? Math.max(1f, BASE_BAR * 0.17f + clockAdjustment) * 2.4f
-                    : text(Math.max(1f, BASE_BAR * 0.2f + clockAdjustment), accent, false).measureText("WWW 00");
-            case "battery": return v ? Math.max(1f, BASE_BAR * 0.15f + batteryAdjustment) * 1.8f
-                    : text(Math.max(1f, BASE_BAR * 0.2f + batteryAdjustment), accent, false).measureText("!100%");
+            case "date": return v ? Math.max(1f, DATE_TEXT + clockAdjustment) * 2.4f
+                    : text(Math.max(1f, DATE_TEXT + clockAdjustment), accent, false).measureText("WWW 00");
+            case "battery": return v ? Math.max(1f, BATTERY_TEXT + batteryAdjustment) * 1.8f
+                    : text(Math.max(1f, BATTERY_TEXT + batteryAdjustment), accent, false).measureText("!100%");
+            case "separator": return SEPARATOR_STROKE;
             case "player": return v
                     ? Math.max(1f, BASE_BAR * 0.24f + playerTextAdjustment) * 2f
                             + BASE_BAR * 0.15f + BASE_BAR * 0.8f + BASE_BAR * 0.12f + BASE_CELL * 3f
@@ -585,21 +597,35 @@ final class PanelRenderer {
             case "apps":
             case "tiles":
             case "buttons": list(c, id, r, v, listScale); break;
+            case "separator": separator(c, r, v); break;
             default: break; // space
         }
     }
 
     // ---------------------------------------------------------------- blocks
 
+    /** A hairline divider between neighbouring widgets; it occupies only its stroke width. */
+    private void separator(Canvas c, RectF r, boolean v) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(midInk());
+        p.setStrokeWidth(SEPARATOR_STROKE);
+        p.setStrokeCap(Paint.Cap.SQUARE);
+        if (v) {
+            float inset = r.width() * 0.22f;
+            c.drawLine(r.left + inset, r.centerY(), r.right - inset, r.centerY(), p);
+        } else {
+            float inset = r.height() * 0.22f;
+            c.drawLine(r.centerX(), r.top + inset, r.centerX(), r.bottom - inset, p);
+        }
+    }
+
     private void clock(Canvas c, RectF r, boolean v) {
         Calendar now = Calendar.getInstance();
         int hour = now.get(Calendar.HOUR_OF_DAY);
         if (!use24h) hour = hour % 12 == 0 ? 12 : hour % 12;
-        String value = String.format(Locale.US, "%02d:%02d", hour, now.get(Calendar.MINUTE));
-        float size = Math.max(1f, (v ? BASE_BAR * 0.30f : BASE_BAR * 0.42f) + clockAdjustment);
+        String value = String.format(Locale.US, v ? "%02d:%02d" : "%02d%02d", hour, now.get(Calendar.MINUTE));
+        float size = Math.max(1f, CLOCK_TEXT + clockAdjustment);
         TextPaint tp = text(size, accent, false);
-        tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
-        tp.setLetterSpacing(0f);
         if (v) {
             String[] parts = value.split(":");
             c.drawText(parts[0], r.centerX(), r.centerY() - tp.getTextSize() * 0.12f, tp);
@@ -613,10 +639,8 @@ final class PanelRenderer {
         Calendar now = Calendar.getInstance();
         String day = String.format(Locale.getDefault(), "%ta", now).toUpperCase(Locale.getDefault());
         String date = String.format(Locale.US, "%02d", now.get(Calendar.DAY_OF_MONTH));
-        float size = Math.max(1f, (v ? BASE_BAR * 0.17f : BASE_BAR * 0.2f) + clockAdjustment);
+        float size = Math.max(1f, DATE_TEXT + clockAdjustment);
         TextPaint tp = text(size, accent, false);
-        tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.NORMAL));
-        tp.setLetterSpacing(0f);
         if (v) {
             c.drawText(day, r.centerX(), r.top + tp.getTextSize(), tp);
             c.drawText(date, r.centerX(), r.top + tp.getTextSize() * 2.25f, tp);
@@ -631,7 +655,7 @@ final class PanelRenderer {
         boolean low = lowBattery();
         String label = (low ? "!" : charging ? "+" : "") + battery + "%";
         int color = charging ? 0xFF39FF5A : low ? 0xFFFF3B30 : accent;
-        float size = Math.max(1f, (v ? BASE_BAR * 0.15f : BASE_BAR * 0.2f) + batteryAdjustment);
+        float size = Math.max(1f, BATTERY_TEXT + batteryAdjustment);
         TextPaint tp = text(size, color, false);
         if (v) {
             c.drawText(label, r.centerX(), r.centerY() + (tp.ascent() + tp.descent()) * -0.5f, tp);
@@ -653,7 +677,7 @@ final class PanelRenderer {
         for (int i = 0; i < Math.min(max, notifications.size()); i++) {
             NotifListener.Item n = notifications.get(i);
             RectF ir = v ? new RectF(r.left, pos, r.right, pos + ic) : new RectF(pos, r.top, pos + ic, r.bottom);
-            icon(c, n, ir, Math.max(1f, BASE_ICON + appIconAdjustment), "notif:" + n.key);
+            icon(c, n, ir, Math.max(1f, (BASE_ICON + appIconAdjustment) * 0.92f), "notif:" + n.key);
             pos += ic;
         }
         int extra = notifications.size() - max;
@@ -869,9 +893,9 @@ final class PanelRenderer {
     private void verticalText(Canvas c, RectF r, String first, String second, String hitId,
                               float firstScale, float secondScale) {
         boolean down = hitId.equals(pressed);
-        TextPaint tp = text(Math.max(1f, BASE_BAR * 0.2f + firstScale), accent, false);
+        TextPaint tp = text(Math.max(1f, TICKER_TEXT + firstScale), accent, false);
         tp.setTextAlign(Paint.Align.LEFT);
-        TextPaint dim = text(Math.max(1f, BASE_BAR * 0.2f + secondScale), accent, false);
+        TextPaint dim = text(Math.max(1f, TICKER_TEXT + secondScale), accent, false);
         dim.setTextAlign(Paint.Align.LEFT);
         float len = r.height() - BASE_BAR * 0.2f;
         String l1, l2;
@@ -902,9 +926,9 @@ final class PanelRenderer {
     private void horizontalText(Canvas c, RectF r, String first, String second, String hitId,
                                 float firstScale, float secondScale) {
         boolean down = hitId.equals(pressed);
-        TextPaint tp = text(Math.max(1f, BASE_BAR * 0.22f + firstScale), accent, false);
+        TextPaint tp = text(Math.max(1f, TICKER_TEXT + firstScale), accent, false);
         tp.setTextAlign(Paint.Align.LEFT);
-        TextPaint dim = text(Math.max(1f, BASE_BAR * 0.22f + secondScale), accent, false);
+        TextPaint dim = text(Math.max(1f, TICKER_TEXT + secondScale), accent, false);
         dim.setTextAlign(Paint.Align.LEFT);
         String a = TextUtils.ellipsize(first == null ? "" : first, tp, r.width(), TextUtils.TruncateAt.END).toString();
         String b = TextUtils.ellipsize(second == null ? "" : second.replace('\n', ' '), dim, r.width(), TextUtils.TruncateAt.END).toString();
@@ -917,9 +941,9 @@ final class PanelRenderer {
 
     private void horizontalTextRight(Canvas c, RectF r, String first, String second, String hitId,
                                      float firstScale, float secondScale) {
-        TextPaint tp = text(Math.max(1f, BASE_BAR * 0.22f + firstScale), accent, false);
+        TextPaint tp = text(Math.max(1f, TICKER_TEXT + firstScale), accent, false);
         tp.setTextAlign(Paint.Align.RIGHT);
-        TextPaint dim = text(Math.max(1f, BASE_BAR * 0.22f + secondScale), accent, false);
+        TextPaint dim = text(Math.max(1f, TICKER_TEXT + secondScale), accent, false);
         dim.setTextAlign(Paint.Align.RIGHT);
         String a = TextUtils.ellipsize(first == null ? "" : first, tp, r.width(), TextUtils.TruncateAt.START).toString();
         String b = TextUtils.ellipsize(second == null ? "" : second.replace('\n', ' '), dim,
@@ -931,11 +955,11 @@ final class PanelRenderer {
         hits.add(new Hit(r, hitId));
     }
 
-    private static TextPaint text(float size, int color, boolean bold) {
+    private TextPaint text(float size, int color, boolean bold) {
         TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         tp.setTextSize(size);
         tp.setColor(color);
-        tp.setTypeface(Typeface.create(Typeface.MONOSPACE, bold ? Typeface.BOLD : Typeface.NORMAL));
+        tp.setTypeface(Typeface.create(widgetTypeface, bold ? Typeface.BOLD : Typeface.NORMAL));
         tp.setTextAlign(Paint.Align.CENTER);
         tp.setLetterSpacing(0.05f);
         return tp;

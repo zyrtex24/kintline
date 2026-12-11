@@ -317,7 +317,7 @@ public final class MainActivity extends Activity {
         // Match the compact typography used by the individual size-setting labels.
         launcherIcons.setTextColor(Ui.FAINT);
         launcherIcons.setTextSize(11);
-        launcherIcons.setTypeface(android.graphics.Typeface.MONOSPACE);
+        launcherIcons.setTypeface(Ui.MONO);
         launcherIcons.setLetterSpacing(0.14f);
         launcherIcons.setOnCheckedChangeListener((view, enabled) -> {
             Settings.setUseLauncherAppIcons(this, enabled);

@@ -42,6 +42,7 @@ final class Ui {
 
     /** Picks the palette for the phone's dark or light mode and colours the system bars to match. */
     static void apply(Activity a) {
+        loadFont(a);
         int night = a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         palette(night != Configuration.UI_MODE_NIGHT_YES);
         Window w = a.getWindow();
@@ -54,7 +55,8 @@ final class Ui {
     }
 
     /** Always dark (the calibration screen). */
-    static void dark() {
+    static void dark(Context c) {
+        loadFont(c);
         palette(false);
     }
 
@@ -82,10 +84,20 @@ final class Ui {
         return Math.min(c.getResources().getDisplayMetrics().widthPixels, dp(c, 640));
     }
 
-    static final Typeface MONO = Typeface.MONOSPACE;
-    static final Typeface SANS = Typeface.create("sans-serif", Typeface.NORMAL);
-    static final Typeface SANS_LIGHT = Typeface.create("sans-serif-light", Typeface.NORMAL);
-    static final Typeface SANS_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    // All app UI text uses the supplied JetBrains Mono NL font, regardless of the old
+    // semantic typography role (mono, sans, light or medium).
+    static Typeface MONO = Typeface.MONOSPACE;
+    static Typeface SANS = MONO;
+    static Typeface SANS_LIGHT = MONO;
+    static Typeface SANS_MEDIUM = MONO;
+
+    private static void loadFont(Context c) {
+        Typeface font = c.getResources().getFont(com.poelys.kintline.R.font.jetbrains_mono_nl_regular);
+        MONO = font;
+        SANS = font;
+        SANS_LIGHT = font;
+        SANS_MEDIUM = font;
+    }
 
     static int dp(Context c, float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
