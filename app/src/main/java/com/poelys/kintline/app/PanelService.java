@@ -56,7 +56,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService sender = Executors.newSingleThreadExecutor();
     private final AtomicBoolean sending = new AtomicBoolean();
-    private final PanelRenderer renderer = new PanelRenderer(this);
+    private PanelRenderer renderer;
 
     private Conf conf;
     private EngineLink link;
@@ -102,6 +102,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     public void onCreate() {
         super.onCreate();
         instance = this;
+        renderer = new PanelRenderer(this);
         conf = Settings.conf(this);
         startInForeground();
         link = new EngineLink(conf, this);
