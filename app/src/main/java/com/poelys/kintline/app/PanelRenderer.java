@@ -777,7 +777,11 @@ final class PanelRenderer {
         boolean down = id.equals(pressed);
         boolean active = id.equals("torch") && torchOn;
         pressedDisc(c, r, id);
-        Glyphs.draw(resources, c, id, r.centerX(), r.centerY(), Math.max(1f, size + controlAdjustment), down || active ? accent : foregroundInk(), active);
+        // Match the Player widget: show pause while media is playing, otherwise show play.
+        String glyph = id.equals("playpause")
+                ? (media != null && media.playing ? "pause" : "play") : id;
+        Glyphs.draw(resources, c, glyph, r.centerX(), r.centerY(), Math.max(1f, size + controlAdjustment),
+                down || active ? accent : foregroundInk(), active);
         hits.add(new Hit(r, id));
     }
 

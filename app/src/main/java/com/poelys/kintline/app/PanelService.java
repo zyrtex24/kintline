@@ -27,7 +27,6 @@ import android.os.PowerManager;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
-import android.view.KeyEvent;
 import android.view.MotionEvent;
 
 import com.poelys.kintline.shared.Conf;
@@ -286,7 +285,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
         renderer.playerTextAdjustment = Settings.playerTextAdjustmentDp(this);
         if (renderer.selected >= renderer.blocks.size()) renderer.selected = -1;
         if (renderer.blocks.contains("apps")) loadApps();
-        if (renderer.blocks.contains("player")) mediaWatch.start();
+        if (renderer.blocks.contains("player") || renderer.buttons.contains("playpause")) mediaWatch.start();
         else mediaWatch.stop();
         if (renderer.blocks.contains("tiles")) readTiles();
         File bg = Settings.background(this);
@@ -764,13 +763,9 @@ public final class PanelService extends Service implements EngineLink.Listener, 
                     }
                 }
                 break;
-            case "playpause": {
-                AudioManager am = getSystemService(AudioManager.class);
-                long now = SystemClock.uptimeMillis();
-                am.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0));
-                am.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0));
+            case "playpause":
+                mediaWatch.toggle();
                 break;
-            }
             case "volup":
             case "voldown":
                 getSystemService(AudioManager.class).adjustStreamVolume(AudioManager.STREAM_MUSIC,
