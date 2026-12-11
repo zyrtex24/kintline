@@ -33,6 +33,8 @@ final class MediaWatch implements MediaSessionManager.OnActiveSessionsChangedLis
     private MediaSessionManager msm;
     private MediaController ctl;
     private boolean started;
+    private boolean requested;
+    private final Runnable retry = this::tryStart;
 
     MediaWatch(Context c, Handler h, Sink sink) {
         this.c = c;
@@ -41,25 +43,46 @@ final class MediaWatch implements MediaSessionManager.OnActiveSessionsChangedLis
     }
 
     void start() {
-        if (started) return;
+        requested = true;
+        tryStart();
+    }
+
+    /** Notification-listener access can be granted while the panel service is already running.
+     * Keep retrying after a permission failure instead of leaving media detection permanently off. */
+    private void tryStart() {
+        if (!requested || started) return;
         msm = c.getSystemService(MediaSessionManager.class);
         ComponentName me = new ComponentName(c, NotifListener.class);
         try {
+            if (msm == null) throw new IllegalStateException("MediaSessionManager unavailable");
             msm.addOnActiveSessionsChangedListener(this, me, h);
             started = true;
             onActiveSessionsChanged(msm.getActiveSessions(me));
-        } catch (SecurityException | NullPointerException e) {
-            started = false; // no notification access yet
-            sink.onMedia(null);
+        } catch (SecurityException | NullPointerException | IllegalStateException e) {
+            if (started && msm != null) {
+                try { msm.removeOnActiveSessionsChangedListener(this); } catch (RuntimeException ignored) {}
+            }
+            started = false; // notification access is not available yet
+            scheduleRetry();
+        }
+    }
+
+    private void scheduleRetry() {
+        if (requested && !started) {
+            h.removeCallbacks(retry);
+            h.postDelayed(retry, 3000);
         }
     }
 
     void stop() {
-        if (!started) return;
-        started = false;
-        try {
-            msm.removeOnActiveSessionsChangedListener(this);
-        } catch (RuntimeException ignored) {
+        requested = false;
+        h.removeCallbacks(retry);
+        if (started) {
+            started = false;
+            try {
+                msm.removeOnActiveSessionsChangedListener(this);
+            } catch (RuntimeException ignored) {
+            }
         }
         use(null);
     }

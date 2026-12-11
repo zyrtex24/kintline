@@ -81,6 +81,8 @@ public final class MainActivity extends Activity {
         super.onResume();
         conf = Settings.conf(this);
         build();
+        // Re-attempt media-session access after returning from Android's notification-access screen.
+        PanelService.refresh(this);
         poll.run();
     }
 
