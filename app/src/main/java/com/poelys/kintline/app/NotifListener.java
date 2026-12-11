@@ -4,6 +4,7 @@
 package com.poelys.kintline.app;
 
 import android.app.Notification;
+import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.drawable.Drawable;
@@ -27,6 +28,7 @@ public final class NotifListener extends NotificationListenerService {
     public static final class Item {
         public String key, pkg, title, text;
         public Drawable icon;
+        public PendingIntent contentIntent;
         public long when;
     }
 
@@ -39,6 +41,7 @@ public final class NotifListener extends NotificationListenerService {
 
     private static final List<Watcher> WATCHERS = new CopyOnWriteArrayList<>();
     private static volatile List<Item> current = Collections.emptyList();
+    private static volatile NotifListener instance;
 
     public static void watch(Watcher w) {
         WATCHERS.add(w);
@@ -62,13 +65,21 @@ public final class NotifListener extends NotificationListenerService {
 
     @Override
     public void onListenerConnected() {
+        instance = this;
         refresh();
     }
 
     @Override
     public void onListenerDisconnected() {
+        if (instance == this) instance = null;
         current = Collections.emptyList();
         publish();
+    }
+
+    @Override
+    public void onDestroy() {
+        if (instance == this) instance = null;
+        super.onDestroy();
     }
 
     @Override
@@ -135,6 +146,7 @@ public final class NotifListener extends NotificationListenerService {
                 Item it = new Item();
                 it.key = sbn.getKey();
                 it.pkg = sbn.getPackageName();
+                it.contentIntent = n.contentIntent;
                 it.title = str(x.getCharSequence(Notification.EXTRA_TITLE));
                 CharSequence big = x.getCharSequence(Notification.EXTRA_BIG_TEXT);
                 it.text = str(big != null ? big : x.getCharSequence(Notification.EXTRA_TEXT));
@@ -185,5 +197,30 @@ public final class NotifListener extends NotificationListenerService {
 
     private static String str(CharSequence cs) {
         return cs == null ? "" : cs.toString().trim();
+    }
+
+    public static PendingIntent activeContentIntent(String key) {
+        NotifListener service = instance;
+        if (service == null || key == null) return null;
+
+        try {
+            StatusBarNotification[] active = service.getActiveNotifications();
+
+            if (active != null) {
+                for (StatusBarNotification sbn : active) {
+                    if (key.equals(sbn.getKey())) {
+                        return sbn.getNotification().contentIntent;
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w(
+                    "Kintline",
+                    "Could not retrieve active notification intent",
+                    e
+            );
+        }
+
+        return null;
     }
 }

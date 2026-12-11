@@ -75,7 +75,7 @@ final class PanelRenderer {
     private static final float DATE_TEXT = BASE_BAR * 0.17f;
     private static final float BATTERY_TEXT = BASE_BAR * 0.15f;
     private static final float TICKER_TEXT = BASE_BAR * 0.20f;
-    private static final float SEPARATOR_STROKE = 2f;
+    private static final float SEPARATOR_STROKE = 3f;
 
     PanelRenderer(Context context) {
         resources = context.getResources();
@@ -451,17 +451,25 @@ final class PanelRenderer {
             totalFlexWeight += flexWeight(id);
         }
 
-        int paddedBoundaries = 0;
+        float totalGap = 0f;
         for (int i = 0; i < n - 1; i++) {
-            if (!blocks.get(i).equals("separator") && !blocks.get(i + 1).equals("separator")) paddedBoundaries++;
-        }
-        float gap = preferredGap;
-        if (paddedBoundaries > 0 && fixed + lists * 0.55f > end - start) {
-            gap = Math.max(0f, Math.min(preferredGap,
-                    (end - start - fixed - lists * 0.55f) / paddedBoundaries));
+            boolean leftSep = blocks.get(i).equals("separator");
+            boolean rightSep = blocks.get(i + 1).equals("separator");
+
+            totalGap += (!leftSep && !rightSep)
+                    ? preferredGap
+                    : preferredGap / 2f;
         }
 
-        float room = end - start - gap * paddedBoundaries;
+        float gap = preferredGap;
+
+        if (totalGap > 0 && fixed + lists * 0.55f > end - start) {
+            gap = Math.max(0f, Math.min(preferredGap,
+                    (end - start - fixed - lists * 0.55f) /
+                    (totalGap / preferredGap)));
+        }
+
+        float room = end - start - totalGap * (gap / preferredGap);
         // List cells never shrink with the bar. Items that do not fit are simply not drawn.
         float listScale = 1f;
         float extra = Math.max(0, room - fixed - lists * listScale);
@@ -479,8 +487,16 @@ final class PanelRenderer {
                 block(c, id, r, v, listScale);
                 if (editing) editFrame(c, id, i, r, v, s);
             }
-            if (i < n - 1 && !id.equals("separator") && !blocks.get(i + 1).equals("separator")) pos += l + gap;
-            else pos += l;
+            pos += l;
+
+            if (i < n - 1) {
+                boolean leftSep = id.equals("separator");
+                boolean rightSep = blocks.get(i + 1).equals("separator");
+
+                pos += (!leftSep && !rightSep)
+                        ? gap
+                        : gap / 2f;
+            }
         }
     }
 
@@ -554,7 +570,7 @@ final class PanelRenderer {
         return slot;
     }
 
-    /** Length of a block along the strip, for a strip `s` wide (across). */
+    /** Length of a block along the strip. */
     private float measure(String id, float s, boolean v) {
         if (editing && (id.equals("space") || id.equals("notifications"))) return s * 0.7f; // something to grab
         switch (id) {
@@ -566,7 +582,7 @@ final class PanelRenderer {
                     : text(Math.max(1f, DATE_TEXT + clockAdjustment), accent, false).measureText("WWW 00");
             case "battery": return v ? Math.max(1f, BATTERY_TEXT + batteryAdjustment) * 1.8f
                     : text(Math.max(1f, BATTERY_TEXT + batteryAdjustment), accent, false).measureText("!100%");
-            case "separator": return SEPARATOR_STROKE;
+            case "separator": return editing ? 8f : SEPARATOR_STROKE;
             case "player": return v
                     ? Math.max(1f, BASE_BAR * 0.24f + playerTextAdjustment) * 2f
                             + BASE_BAR * 0.15f + BASE_BAR * 0.8f + BASE_BAR * 0.12f + BASE_CELL * 3f
@@ -697,9 +713,9 @@ final class PanelRenderer {
         if (t == null) return;
         if (v && r.bottom - pos > s * 1.2f) {
             verticalText(c, new RectF(r.left, pos, r.right, r.bottom), t.title.isEmpty() ? t.text : t.title,
-                    t.title.isEmpty() ? "" : t.text, "ticker", notificationAdjustment, notificationAdjustment);
+                    t.title.isEmpty() ? "" : t.text, "notiftext:" + t.key, notificationAdjustment, notificationAdjustment);
         } else if (!v && r.right - pos > s * 2) {
-            horizontalText(c, new RectF(pos, r.top, r.right, r.bottom), t.title, t.text, "ticker", notificationAdjustment, notificationAdjustment);
+            horizontalText(c, new RectF(pos, r.top, r.right, r.bottom), t.title, t.text, "notiftext:" + t.key, notificationAdjustment, notificationAdjustment);
         }
     }
 
@@ -949,9 +965,15 @@ final class PanelRenderer {
         String b = TextUtils.ellipsize(second == null ? "" : second.replace('\n', ' '), dim,
                 r.width(), TextUtils.TruncateAt.START).toString();
         float gap = Math.max(tp.getTextSize(), dim.getTextSize());
-        float textCenter = r.centerY() + r.height() * 0.055f;
-        c.drawText(a, r.right, textCenter - gap * 0.55f, tp);
-        c.drawText(b, r.right, textCenter + gap * 0.75f, dim);
+        float textCenter = r.centerY();
+        if (b.isEmpty()) {
+            Paint.FontMetrics fm = tp.getFontMetrics();
+            float baseline = textCenter - (fm.ascent + fm.descent) / 2f;
+            c.drawText(a, r.right, baseline, tp);
+        } else {
+            c.drawText(a, r.right, textCenter - gap * 0.55f, tp);
+            c.drawText(b, r.right, textCenter + gap * 0.75f, dim);
+        }
         hits.add(new Hit(r, hitId));
     }
 

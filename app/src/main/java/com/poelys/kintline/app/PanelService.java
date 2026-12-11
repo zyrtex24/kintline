@@ -3,6 +3,7 @@
 
 package com.poelys.kintline.app;
 
+import android.app.ActivityOptions;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -742,19 +743,26 @@ public final class PanelService extends Service implements EngineLink.Listener, 
         }
         if (id.startsWith("notif:")) {
             String key = id.substring(6);
-            if (key.equals(selectedNotif)) {
-                open(NotifListener.packageOf(key));
-            } else {
-                selectedNotif = key;
-                List<NotifListener.Item> n = renderer.notifications;
-                for (int i = 0; i < n.size(); i++) if (n.get(i).key.equals(key)) renderer.tickerIndex = i;
+            selectedNotif = key;
+
+            List<NotifListener.Item> n = renderer.notifications;
+            for (int i = 0; i < n.size(); i++) {
+                if (n.get(i).key.equals(key)) {
+                    renderer.tickerIndex = i;
+                    break;
+                }
             }
+            requestRender();
+            return;
+        }
+        if (id.startsWith("notiftext:")) {
+            openNotification(id.substring(10));
             return;
         }
         switch (id) {
             case "ticker": {
                 NotifListener.Item t = renderer.currentTicker();
-                if (t != null) open(t.pkg);
+                if (t != null) openNotification(t.key);
                 break;
             }
             case "torch":
@@ -800,6 +808,38 @@ public final class PanelService extends Service implements EngineLink.Listener, 
 
     private void open(String pkg) {
         if (pkg != null) link.action(Proto.A_LAUNCH + pkg);
+    }
+
+    private void openNotification(String key) {
+        for (NotifListener.Item item : renderer.notifications) {
+            if (!item.key.equals(key)) continue;
+
+            PendingIntent intent = NotifListener.activeContentIntent(key);
+
+            if (intent == null) {
+                android.util.Log.w(
+                        "Kintline",
+                        "No active contentIntent for notification: " + item.pkg
+                );
+                return;
+            }
+
+            try {
+                ActivityOptions options = ActivityOptions.makeBasic();
+                if (Build.VERSION.SDK_INT >= 34) {
+                    options.setPendingIntentBackgroundActivityStartMode(
+                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                }
+
+                intent.send(
+                        this, 0, null, null, null, null, options.toBundle());
+
+            } catch (PendingIntent.CanceledException | RuntimeException e) {
+                android.util.Log.e("Kintline",
+                        "Could not open notification from " + item.pkg, e);
+            }
+            return;
+        }
     }
 
     private void haptic() {

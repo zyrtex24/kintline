@@ -1025,8 +1025,36 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
                 } else if (a.startsWith(Proto.A_LAUNCH)) {
                     String pkg = a.substring(Proto.A_LAUNCH.length());
                     if (pkg.matches("[A-Za-z0-9_.]+")) {
-                        Sys.execAsync("am", "start", "-a", "android.intent.action.MAIN",
-                                "-c", "android.intent.category.LAUNCHER", "-p", pkg);
+                        new Thread(() -> {
+                            String resolved = Sys.exec(
+                                    "cmd", "package", "resolve-activity", "--brief",
+                                    "--user", "0",
+                                    "-a", "android.intent.action.MAIN",
+                                    "-c", "android.intent.category.LAUNCHER",
+                                    "-p", pkg
+                            );
+
+                            String component = null;
+
+                            for (String line : resolved.split("\n")) {
+                                line = line.trim();
+                                if (line.startsWith(pkg + "/")) {
+                                    component = line;
+                                    break;
+                                }
+                            }
+
+                            if (component == null) {
+                                Log.w("Could not resolve launcher for " + pkg + ": " + resolved);
+                                return;
+                            }
+
+                            String output = Sys.exec(
+                                    "am", "start", "--user", "0", "-n", component
+                            );
+
+                            Log.i("Launched " + pkg + " using " + component + "\n" + output);
+                        }, "launch-app").start();
                     }
                 } else {
                     Log.w("unknown action " + a);
