@@ -3,7 +3,6 @@
 
 package com.poelys.kintline.app;
 
-import com.poelys.kintline.R;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
