@@ -29,8 +29,8 @@ public final class Settings {
 
     public static final String[] ALL_BUTTONS = {
             "back", "home", "recents", "notifications", "quicksettings", "screenshot",
-            "torch", "playpause", "volup", "voldown", "lock"};
-    private static final String DEFAULT_BUTTONS = "back,home,recents,notifications,torch,playpause,screenshot,lock";
+            "playpause", "volup", "voldown", "lock"};
+    private static final String DEFAULT_BUTTONS = "back,home,recents,notifications,playpause,screenshot,lock";
 
     /** Line green, paper white, signal orange, amber, ice blue, alarm red. */
     public static final int[] ACCENTS = {0xFF39FF5A, 0xFFEDEDED, 0xFFFF6B1A, 0xFFFFC23D, 0xFF5CD6FF, 0xFFFF3B30};
@@ -205,13 +205,19 @@ public final class Settings {
     }
 
     public static final String[] ALL_TILES = {
-            "wifi", "bluetooth", "data", "airplane", "location", "dnd", "rotate", "saver", "autobright", "torch"};
-    private static final String DEFAULT_TILES = "wifi,bluetooth,data,dnd,location,rotate,saver,torch";
+            "wifi", "bluetooth", "data", "airplane", "location", "dnd", "rotate", "saver", "autobright", "torch", "screenshot"};
+    private static final String DEFAULT_TILES = "wifi,bluetooth,data,dnd,location,rotate,saver,torch,screenshot";
 
     public static List<String> tiles(Context c) {
+        android.content.SharedPreferences p = prefs(c);
         List<String> out = new ArrayList<>();
-        for (String t : prefs(c).getString("tiles", DEFAULT_TILES).split(",")) {
-            if (Arrays.asList(ALL_TILES).contains(t)) out.add(t);
+        for (String t : p.getString("tiles", DEFAULT_TILES).split(",")) {
+            if (Arrays.asList(ALL_TILES).contains(t) && !out.contains(t)) out.add(t);
+        }
+        // Add the new QS Screenshot action once to existing installations as well as fresh installs.
+        if (!p.getBoolean("qs_screenshot_added", false)) {
+            if (!out.contains("screenshot")) out.add("screenshot");
+            p.edit().putBoolean("qs_screenshot_added", true).putString("tiles", String.join(",", out)).apply();
         }
         return out;
     }

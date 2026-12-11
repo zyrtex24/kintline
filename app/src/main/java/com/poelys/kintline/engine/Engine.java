@@ -701,7 +701,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
             } else if (screenOn) {
                 drawFallback(c, layer.w, layer.h);
             }
-            if (screenOn) drawOffButton(c, layer.w, layer.h);
+            if (screenOn && src == null) drawOffButton(c, layer.w, layer.h);
         } finally {
             layer.surface.unlockCanvasAndPost(c);
         }

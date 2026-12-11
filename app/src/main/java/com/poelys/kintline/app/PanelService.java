@@ -725,7 +725,9 @@ public final class PanelService extends Service implements EngineLink.Listener, 
             return;
         }
         if (id.startsWith("qs:")) {
-            toggleTile(id.substring(3));
+            String tile = id.substring(3);
+            if (tile.equals("screenshot")) link.action("screenshot");
+            else toggleTile(tile);
             return;
         }
         if (id.startsWith("media:")) {
@@ -777,6 +779,10 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     }
 
     private void toggleTile(String t) {
+        if (t.equals("screenshot")) {
+            link.action("screenshot");
+            return;
+        }
         if (t.equals("torch")) {
             fire("torch");
             return;

@@ -39,6 +39,19 @@ final class Glyphs {
         }
     }
 
+    /** Select the supplied On/Off artwork for a quick-setting tile. */
+    static String quickSettingGlyph(String id, boolean on) {
+        if ("screenshot".equals(id)) return "screenshot";
+        String suffix = on ? "_on" : "_off";
+        switch (id) {
+            case "wifi": case "bluetooth": case "data": case "airplane":
+            case "location": case "dnd": case "rotate": case "saver":
+            case "autobright": case "torch":
+                return "qs_" + id + suffix;
+            default: return id;
+        }
+    }
+
     static void draw(Resources resources, Canvas c, String id, float cx, float cy, float size,
                      int color, boolean active) {
         int resource;
@@ -50,20 +63,29 @@ final class Glyphs {
             case "quicksettings": resource = R.drawable.button_qspanel; break;
             case "screenshot": resource = R.drawable.button_screenshot; break;
             case "torch": resource = active ? R.drawable.button_flashlighton : R.drawable.button_flashlightoff; break;
-            case "qs_torch_on": resource = R.drawable.qs_flashlight; break;
-            case "qs_torch_off": resource = R.drawable.qs_flashlightoff; break;
+            case "qs_wifi_on": resource = R.drawable.qs_wifi_on; break;
+            case "qs_wifi_off": resource = R.drawable.qs_wifi_off; break;
+            case "qs_bluetooth_on": resource = R.drawable.qs_bluetooth_on; break;
+            case "qs_bluetooth_off": resource = R.drawable.qs_bluetooth_off; break;
+            case "qs_data_on": resource = R.drawable.qs_mobiledata_on; break;
+            case "qs_data_off": resource = R.drawable.qs_mobiledata_off; break;
+            case "qs_airplane_on": resource = R.drawable.qs_airplanemode_on; break;
+            case "qs_airplane_off": resource = R.drawable.qs_airplanemode_off; break;
+            case "qs_location_on": resource = R.drawable.qs_location_on; break;
+            case "qs_location_off": resource = R.drawable.qs_location_off; break;
+            case "qs_dnd_on": resource = R.drawable.qs_donotdisturb_on; break;
+            case "qs_dnd_off": resource = R.drawable.qs_donotdisturb_off; break;
+            case "qs_rotate_on": resource = R.drawable.qs_autorotate_on; break;
+            case "qs_rotate_off": resource = R.drawable.qs_autorotate_off; break;
+            case "qs_saver_on": resource = R.drawable.qs_batterysaver_on; break;
+            case "qs_saver_off": resource = R.drawable.qs_batterysaver_off; break;
+            case "qs_autobright_on": resource = R.drawable.qs_autobrightness_on; break;
+            case "qs_autobright_off": resource = R.drawable.qs_autobrightness_off; break;
+            case "qs_torch_on": resource = R.drawable.qs_flashlight_on; break;
+            case "qs_torch_off": resource = R.drawable.qs_flashlight_off; break;
             case "volup": resource = R.drawable.button_volumeup; break;
             case "voldown": resource = R.drawable.button_volumedown; break;
             case "lock": resource = R.drawable.button_lockscreen; break;
-            case "wifi": resource = R.drawable.qs_wifi; break;
-            case "bluetooth": resource = R.drawable.qs_bluetooth; break;
-            case "data": resource = R.drawable.qs_mobiledata; break;
-            case "airplane": resource = R.drawable.qs_airplanemode; break;
-            case "location": resource = R.drawable.qs_location; break;
-            case "dnd": resource = R.drawable.qs_donotdisturb; break;
-            case "rotate": resource = R.drawable.qs_autorotate; break;
-            case "saver": resource = R.drawable.qs_batterysaver; break;
-            case "autobright": resource = R.drawable.qs_autobrightness; break;
             case "prev": resource = R.drawable.player_prev; break;
             case "next": resource = R.drawable.player_next; break;
             case "play": resource = R.drawable.player_paused; break;
