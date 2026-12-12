@@ -209,16 +209,16 @@ public final class NotifListener extends NotificationListenerService {
             if (active != null) {
                 for (StatusBarNotification sbn : active) {
                     if (key.equals(sbn.getKey())) {
-                        return sbn.getNotification().contentIntent;
+                        PendingIntent pi =
+                                sbn.getNotification().contentIntent;
+
+                        return pi;
                     }
                 }
             }
         } catch (RuntimeException e) {
-            android.util.Log.w(
-                    "Kintline",
-                    "Could not retrieve active notification intent",
-                    e
-            );
+            android.util.Log.w("Kintline",
+                    "Could not retrieve active notification intent", e);
         }
 
         return null;

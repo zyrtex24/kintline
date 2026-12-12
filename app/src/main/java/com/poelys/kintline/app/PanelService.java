@@ -826,18 +826,90 @@ public final class PanelService extends Service implements EngineLink.Listener, 
 
             try {
                 ActivityOptions options = ActivityOptions.makeBasic();
+
                 if (Build.VERSION.SDK_INT >= 34) {
                     options.setPendingIntentBackgroundActivityStartMode(
-                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    );
                 }
 
                 intent.send(
-                        this, 0, null, null, null, null, options.toBundle());
+                        this, 0, null, null, null, null, options.toBundle()
+                );
 
-            } catch (PendingIntent.CanceledException | RuntimeException e) {
-                android.util.Log.e("Kintline",
-                        "Could not open notification from " + item.pkg, e);
+            } catch (PendingIntent.CanceledException e) {
+                android.util.Log.w(
+                        "Kintline",
+                        "Notification PendingIntent cancelled for " + item.pkg
+                );
+
+                try {
+                    Intent launchIntent =
+                            getPackageManager().getLaunchIntentForPackage(item.pkg);
+
+                    if (launchIntent != null) {
+                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+
+                        // Give the fallback PendingIntent permission to launch
+                        // an activity while Kintline is in the background.
+                        ActivityOptions creatorOptions =
+                                ActivityOptions.makeBasic();
+
+                        if (Build.VERSION.SDK_INT >= 34) {
+                            creatorOptions
+                                    .setPendingIntentCreatorBackgroundActivityStartMode(
+                                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                                    );
+                        }
+
+                        PendingIntent fallbackIntent = PendingIntent.getActivity(
+                                this,
+                                item.pkg.hashCode(),
+                                launchIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT
+                                        | PendingIntent.FLAG_IMMUTABLE,
+                                creatorOptions.toBundle()
+                        );
+
+                        // Also opt in when sending the fallback PendingIntent.
+                        ActivityOptions sendOptions =
+                                ActivityOptions.makeBasic();
+
+                        if (Build.VERSION.SDK_INT >= 34) {
+                            sendOptions.setPendingIntentBackgroundActivityStartMode(
+                                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                            );
+                        }
+
+                        fallbackIntent.send(
+                                this, 0, null, null, null, null,
+                                sendOptions.toBundle()
+                        );
+
+                    } else {
+                        android.util.Log.w(
+                                "Kintline",
+                                "No launch intent available for " + item.pkg
+                        );
+                    }
+
+                } catch (PendingIntent.CanceledException |
+                         RuntimeException fallbackError) {
+                    android.util.Log.e(
+                            "Kintline",
+                            "Fallback launch failed for " + item.pkg,
+                            fallbackError
+                    );
+                }
+
+            } catch (RuntimeException e) {
+                android.util.Log.e(
+                        "Kintline",
+                        "Could not open notification from " + item.pkg,
+                        e
+                );
             }
+
             return;
         }
     }

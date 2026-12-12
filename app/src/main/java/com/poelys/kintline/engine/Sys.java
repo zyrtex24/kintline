@@ -120,14 +120,16 @@ final class Sys {
                 String line;
                 while ((line = r.readLine()) != null) sb.append(line).append('\n');
             }
-            p.waitFor();
-            return sb.toString();
+            int exitCode = p.waitFor();
+            return "exit=" + exitCode + "\n" + sb;
         } catch (Exception e) {
             return "error: " + e;
         }
     }
 
     static void execAsync(String... cmd) {
-        new Thread(() -> exec(cmd), "exec").start();
+        new Thread(() -> {
+            exec(cmd);
+        }, "exec").start();
     }
 }
