@@ -29,7 +29,7 @@ import com.poelys.kintline.shared.Proto;
 /**
  * Moves the whole OS off the dead strip and puts a panel there.
  *
- * How the shift works, without root:
+ * How the shift works with root:
  *  1. "wm size" makes the logical display as large as the healthy area, so every app, the
  *     status bar, the keyboard and the lock screen lay out at a 1:1 scale.
  *  2. The display projection (which part of the panel the OS is drawn on) is set directly in
@@ -42,7 +42,7 @@ import com.poelys.kintline.shared.Proto;
  *
  * Safety: the engine owns an OFF button at the far end of the strip (hold to turn off) that works
  * even when the app is gone; a crash or SIGTERM restores the normal screen; nothing is written
- * to system partitions, so a reboot (or "adb shell wm size reset") always gets the phone back.
+ * to system partitions, so a reboot always gets the phone back.
  */
 final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callback {
     private static final long SQUEEZE_MS = 320, STRETCH_MS = 220, SETTLE_MS = 420, FADE_MS = 180, HOLD_OFF_MS = 700;

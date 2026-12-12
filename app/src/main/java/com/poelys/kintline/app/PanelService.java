@@ -143,12 +143,6 @@ public final class PanelService extends Service implements EngineLink.Listener, 
                 android.provider.Settings.System.getUriFor(android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE)}) {
             cr.registerContentObserver(u, false, tileObserver);
         }
-        // If USB debugging is switched off, Android ends everything adb started, the engine included,
-        // without warning. Ask the engine to put the screen back first (best effort: it is a race).
-        cr.registerContentObserver(android.provider.Settings.Global.getUriFor(android.provider.Settings.Global.ADB_ENABLED), false, adbObserver);
-        cr.registerContentObserver(android.provider.Settings.Global.getUriFor("adb_wifi_enabled"), false, adbObserver);
-        cr.registerContentObserver(android.provider.Settings.Global.getUriFor(
-                android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED), false, adbObserver);
         // Heat guard: when Android says the phone is getting warm, stop the video and the message
         // rotation until it cools down. The strip itself is mostly black, which costs nothing on OLED.
         PowerManager pm = getSystemService(PowerManager.class);
@@ -181,7 +175,6 @@ public final class PanelService extends Service implements EngineLink.Listener, 
         mediaWatch.stop();
         try {
             getContentResolver().unregisterContentObserver(tileObserver);
-            getContentResolver().unregisterContentObserver(adbObserver);
         } catch (RuntimeException ignored) {
         }
         try {
@@ -371,19 +364,6 @@ public final class PanelService extends Service implements EngineLink.Listener, 
         @Override
         public void onChange(boolean selfChange) {
             readTiles();
-        }
-    };
-
-    private final android.database.ContentObserver adbObserver = new android.database.ContentObserver(main) {
-        @Override
-        public void onChange(boolean selfChange) {
-            android.content.ContentResolver cr = getContentResolver();
-            boolean usb = android.provider.Settings.Global.getInt(cr, android.provider.Settings.Global.ADB_ENABLED, 0) == 1;
-            boolean wifi = android.provider.Settings.Global.getInt(cr, "adb_wifi_enabled", 0) == 1;
-            boolean dev = android.provider.Settings.Global.getInt(cr, android.provider.Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1;
-            if ((!usb && !wifi) || !dev) {
-                if (link.connected()) link.command(Proto.RESTORE_NOW);
-            }
         }
     };
 

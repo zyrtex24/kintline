@@ -9,7 +9,7 @@ import android.window.WindowInfosListener;
 
 /**
  * Tells the engine when the on-screen keyboard appears or goes away, from SurfaceFlinger's
- * window list (event driven; needs ACCESS_SURFACE_FLINGER, which the shell user holds).
+ * window list (event driven; needs ACCESS_SURFACE_FLINGER in the engine process).
  */
 final class ImeWatcher extends WindowInfosListener {
     interface Callback {

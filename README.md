@@ -35,34 +35,21 @@ Package: `com.poelys.kintline` · Android 11 (API 30) or newer · Licence: Apach
 
 Install the APK from Actions (login to github first) and open **Kintline**.
 
-### 2. Start the engine
+### 2. Start the engine (root required)
 
-**NEEDS ROOT BECAUSE OF THE SWITCH TO UNIX DOMAIN SOCKET**
+This fork of Kintline **requires** Root. The engine uses privileged Android display and input APIs, and
+connects to the app through a local abstract Unix-domain socket. USB debugging, wireless debugging or
+ADB will **not** work due to SELinux enforcements.
 
-Android lets only a computer (USB debugging) or root move the whole screen. So Kintline has a
-small **engine** that you start once **after every restart** of the phone:
+1. Make sure your device is rooted and has a root manager such as Magisk or KernelSU installed.
+2. Tap **Root not Available** to request root, If nothing happens, either your phone is not rooted
+   or you need to manually allow it from your manager app.
+3. Tap **Start with Root**. The engine starts and the app's status changes to **ENGINE ON**.
+4. Enable **Strip on**, the Calibration screen opens on first launch, once calibrated it starts without
+   needing another calibration.
 
-1. On the phone: **Settings → About phone → Software information** → tap **Build number** 7 times.
-   Then **Settings → Developer options → USB debugging: on**.
-2. On a computer, install [adb](https://developer.android.com/tools/releases/platform-tools)
-   and connect the phone with a USB cable. Accept the "Allow USB debugging?" prompt.
-3. Run the command shown in the app (it has a copy button):
-
-   ```sh
-   adb shell sh /sdcard/Android/data/com.poelys.kintline/files/start.sh
-   ```
-
-   It prints `Kintline engine started`. You can unplug the cable now.
-
-**No computer?** Any adb shell on the phone itself works the same way, over wireless debugging:
-[Shizuku](https://shizuku.rikka.app/)'s `rish`, or [LADB](https://github.com/tytydraco/LADB). Run:
-
-```sh
-sh /sdcard/Android/data/com.poelys.kintline/files/start.sh
-```
-
-**Rooted?** Tap **Start with root** in the app. With root, Kintline also starts by itself after a
-restart.
+Once root permission has been granted, Kintline starts the engine automatically after each reboot
+when **Strip on** is enabled and the line has been calibrated.
 
 ### 3. Calibrate
 
@@ -99,7 +86,7 @@ the very next pixel.
 | Turn the strip off now | Hold the **power symbol** at the end of the strip for about a second |
 | Turn it off from the app | The **Strip on** switch |
 | Stop the engine completely | App → **Stop the engine** |
-| Restore the screen from a computer, always | `adb shell wm size reset` |
+| Restore the screen | Use **Stop the engine** in Kintline; the engine runs its recovery journal |
 
 Kintline restores the normal screen by itself:
 
@@ -117,8 +104,9 @@ The engine changes only three things, all undone as above:
 
 It does not touch system files, needs no unlocking, and an uninstall leaves nothing behind.
 
-If the phone loses power while the strip is on, it boots with the screen narrowed and centred.
-Start the engine again, or run `adb shell wm size reset`. The app warns you about it when you open it.
+If the phone loses power while the strip is on, it may boot with the screen narrowed and centred.
+Open Kintline and start the engine with root; its recovery journal restores the display state. The
+app warns you if it detects that the screen is still narrowed.
 
 ---
 
@@ -145,19 +133,18 @@ Kintline collects **nothing**: no accounts, analytics, crash reporting, ads or t
 cloud backup (backup is turned off). Notifications are shown on the strip and held in memory only.
 Pictures and videos are copied into Kintline's own folder on the phone.
 
-The app no longer needs `INTERNET` permission, as it is using Local Unix Socket Domain. The issue of live internet speed meters reading constant high speed is also resolved with this, BUT it only works with root now because of this very change.
-See
-[PRIVACY.md](PRIVACY.md).
+The app does not request `INTERNET` permission. The app and engine communicate through a local
+abstract Unix-domain socket; no network server or localhost TCP connection is opened. This
+connection requires the engine to run with root privileges. See [PRIVACY.md](PRIVACY.md).
 
 ---
 
 ## How it works
 
-Root isn't needed, but some system permissions are, and Android grants those to the adb shell
-user. So Kintline is split in two:
+Root is required for the privileged display and input operations. Kintline is split in two:
 
-- **The engine** (`app/src/main/java/com/poelys/kintline/engine`) runs as the shell user via
-  `app_process`, from a copy of the APK. It:
+- **The engine** (`app/src/main/java/com/poelys/kintline/engine`) runs as root via `app_process`,
+  from a copy of the APK. It:
   - sets the display's logical size to *screen minus strip* (`wm size`);
   - sets the display projection in SurfaceFlinger so the OS is drawn 1:1 next to the line instead
     of centred. Input is mapped through the same transform, so taps land exactly;
@@ -166,27 +153,26 @@ user. So Kintline is split in two:
     that start in the band Android's touch filter would drop, which keeps the far edge usable;
   - widens Android's back-swipe zone on the far edge to make up for that band;
   - writes an undo file before each change, which the guardian script runs when the engine exits.
-- **The app** (`app/src/main/java/com/poelys/kintline/app`) is a normal app. It handles settings,
-  calibration and drawing the strip's content (clock, notifications, buttons). It sends the
-  picture to the engine using unix socket.
+- **The app** (`app/src/main/java/com/poelys/kintline/app`) handles settings, calibration and
+  drawing the strip's content (clock, notifications, buttons). It sends the picture to the engine
+  through the local abstract Unix-domain socket.
 
 `shared/` holds the config file format and the small wire protocol both sides use.
 
 ---
 
-
 ## Troubleshooting
 
-- **"Engine not running"** after a restart: run the start command again. Without root, Android
-  never lets an app start the engine by itself.
+- **"Engine not running"** after a restart: check that root access is still granted to Kintline,
+  then tap **Start with Root**. Automatic startup also requires **Strip on** and a saved calibration.
 - **Taps are a little off:** calibrate again and check the markers with − and +.
 - **Back swipe from the far edge:** Kintline widens the back zone on that edge automatically.
   If it still feels hard, raise *Settings → Display → Navigation bar → Back sensitivity*.
 - **Strip looks wrong after changing screen resolution:** it rescales automatically. If not,
   turn the strip off and on.
-- **Engine log:** `adb shell cat /data/local/tmp/kintline-engine.log`
+- **Engine log:** `adb shell cat /data/local/tmp/kintline-engine.log`.
 
-Tested on a Galaxy S23 Ultra (One UI, Android 17). Other phones with gestural navigation should
+Tested on a Galaxy S23 Ultra (One UI, Android 17) & Moto Edge 50 Fusion (Hello UI, Android 15). Other phones with gestural navigation should
 work. Reports and fixes are welcome.
 
 ## Licence

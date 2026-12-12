@@ -9,34 +9,21 @@ import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 
-/**
- * Starting the engine. Android only lets the adb shell user (or root) move the display, so the
- * app cannot start it by itself: it writes a launcher script that the user runs once per boot,
- * from a computer (adb), from an on-phone adb client, or automatically with root.
- */
+/** Starts and stops the engine with root privileges. */
 public final class Starter {
     private Starter() {}
 
     public static final String SCRIPT = "start.sh";
 
-    /** The command a user types on a computer with the phone connected. */
-    public static String adbCommand(Context c) {
-        return "adb shell sh " + scriptPathForShell(c);
-    }
-
-    /** /storage/emulated/0/... as seen by the shell user is the same as /sdcard/... */
-    public static String scriptPathForShell(Context c) {
-        String p = new File(Settings.dir(c), SCRIPT).getAbsolutePath();
-        return p.replaceFirst("^/storage/emulated/0/", "/sdcard/");
+    public static String scriptPath(Context c) {
+        return new File(Settings.dir(c), SCRIPT).getAbsolutePath();
     }
 
     public static void writeScript(Context c) {
         String pkg = c.getPackageName();
-        String dir = Settings.dir(c).getAbsolutePath().replaceFirst("^/storage/emulated/0/", "/sdcard/");
+        String dir = Settings.dir(c).getAbsolutePath();
         String s = "#!/system/bin/sh\n"
-                + "# Kintline engine launcher. Run it as the adb shell user:\n"
-                + "#   adb shell sh " + dir + "/" + SCRIPT + "\n"
-                + "# or as root. It starts the engine in the background and exits.\n"
+                + "# Kintline engine launcher. Run as root.\n"
                 + "PKG=" + pkg + "\n"
                 + "DIR=" + dir + "\n"
                 + "LOG=/data/local/tmp/kintline-engine.log\n"
@@ -67,11 +54,24 @@ public final class Starter {
         }
     }
 
+    /** A quick availability check; the actual grant is verified when the user taps the root button. */
     public static boolean hasRoot() {
         for (String p : new String[] {"/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su"}) {
             if (new File(p).exists()) return true;
         }
         return false;
+    }
+
+    /** Runs a harmless root command so the root manager can ask the user for approval. */
+    public static boolean requestRoot() {
+        try {
+            Process p = new ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start();
+            byte[] b = p.getInputStream().readAllBytes();
+            int exit = p.waitFor();
+            return exit == 0 && new String(b).contains("uid=0");
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**
@@ -91,7 +91,7 @@ public final class Starter {
                 + "if [ -f /data/local/tmp/kintline-undo.sh ]; then "
                 + "sh /data/local/tmp/kintline-undo.sh; rm -f /data/local/tmp/kintline-undo.sh; fi; "
                 + "kill -KILL $PIDS 2>/dev/null; "
-                + "fi; echo 'Engine stopped; display restoration checked'";
+                + "fi; echo 'Engine stopped; display restored'";
         try {
             Process p = new ProcessBuilder("su", "-c", command).redirectErrorStream(true).start();
             byte[] b = p.getInputStream().readAllBytes();
@@ -107,7 +107,7 @@ public final class Starter {
     public static String startWithRoot(Context c) {
         writeScript(c);
         try {
-            Process p = new ProcessBuilder("su", "-c", "sh " + scriptPathForShell(c)).redirectErrorStream(true).start();
+            Process p = new ProcessBuilder("su", "-c", "sh " + scriptPath(c)).redirectErrorStream(true).start();
             byte[] b = p.getInputStream().readAllBytes();
             p.waitFor();
             return new String(b).trim();

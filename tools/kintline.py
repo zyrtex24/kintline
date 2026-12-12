@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Poelys
 """
-Developer tool for Kintline: talk to the engine and drive the phone over adb.
+Developer tool for Kintline: talk to the engine and drive the phone through adb.
 
   tools/kintline.py status                 engine log tail
   tools/kintline.py on | off | reload      shift on (reload config), off (pause), re-read config
@@ -48,11 +48,14 @@ def conf():
 
 
 def send(*messages, linger=0.4):
-    """Connects through adb forward, says hello with the token, sends messages."""
-    token = conf().get("token", "")
+    """Forwards the engine's abstract Unix socket, authenticates, and sends messages."""
+    settings = conf()
+    token = settings.get("token", "")
+    port = int(settings.get("port", PORT))
     if not token:
         sys.exit("no token: open the Kintline app once")
-    adb("forward", f"tcp:{PORT}", f"tcp:{PORT}")
+    socket_name = f"kintline_{port}"
+    adb("forward", f"tcp:{PORT}", f"localabstract:{socket_name}")
     s = socket.create_connection(("127.0.0.1", PORT), timeout=3)
     tok = token.encode()
     data = b"H" + struct.pack(">H", len(tok)) + tok

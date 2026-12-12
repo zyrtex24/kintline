@@ -178,18 +178,6 @@ final class Ui {
         return t;
     }
 
-    /** A command to copy: "$ adb shell …" in a hairline box. */
-    static TextView command(Context c, String cmd, int accent) {
-        SpannableStringBuilder sb = new SpannableStringBuilder("$ " + cmd);
-        sb.setSpan(new ForegroundColorSpan(ink(accent)), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        TextView t = mono(c, sb, 12.5f, TEXT);
-        t.setTextIsSelectable(true);
-        t.setBackground(rect(WELL, RULE, 1, 2, c));
-        int p = dp(c, 14);
-        t.setPadding(p, p, p, p);
-        return t;
-    }
-
     static Button button(Context c, CharSequence s, int accent, boolean primary, View.OnClickListener l) {
         Button b = new Button(c);
         b.setText(s.toString().toUpperCase());

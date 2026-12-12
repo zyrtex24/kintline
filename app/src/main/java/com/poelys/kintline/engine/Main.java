@@ -10,7 +10,7 @@ import android.net.LocalSocketAddress;
 import com.poelys.kintline.shared.Conf;
 
 /**
- * Engine entry point. Runs as the adb shell user (or root) via app_process:
+ * Engine entry point. Runs with root privileges via app_process:
  *
  *   CLASSPATH=$(pm path PACKAGE | cut -d: -f2) app_process /system/bin --nice-name=kintline_engine \
  *       com.poelys.kintline.engine.Main [config dir]

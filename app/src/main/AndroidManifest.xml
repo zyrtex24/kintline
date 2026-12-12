@@ -49,7 +49,7 @@
             android:screenOrientation="portrait"
             android:theme="@style/Theme.Kintline.Fullscreen" />
 
-        <!-- Draws the strip. Started by the app, or by the engine (adb shell user, which holds DUMP). -->
+        <!-- Draws the strip. Started by the app or by the root engine. -->
         <service
             android:name=".app.PanelService"
             android:exported="true"

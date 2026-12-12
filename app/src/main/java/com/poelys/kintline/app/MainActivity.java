@@ -26,6 +26,7 @@ import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.text.InputType;
@@ -202,8 +203,14 @@ public final class MainActivity extends Activity {
     private TextView statusText;
     private View statusLamp;
     private LinearLayout startBox;
+    private boolean lastRootAvailable;
+    private boolean actionsBuilt;
+    private boolean actionEngineState;
+    private int actionAccent;
 
     private void statusCard() {
+        // build() replaces the view hierarchy; the new action container must be populated again.
+        actionsBuilt = false;
         LinearLayout c = section("Status");
         LinearLayout lampRow = Ui.row(this);
         statusLamp = Ui.lamp(this, Ui.FAINT);
@@ -229,52 +236,75 @@ public final class MainActivity extends Activity {
         if (!conf.isConfigured()) {
             c.addView(Ui.button(this, "Calibrate the line", conf.accent, true, v -> startActivity(new Intent(this, CalibrateActivity.class))));
         }
-        // Engine off: one line and a way in; the details are folded away.
         startBox = Ui.column(this);
         startBox.setPadding(0, Ui.dp(this, 6), 0, 0);
-        LinearLayout details = Ui.column(this);
-        details.setVisibility(View.GONE);
-        startBox.addView(Ui.button(this, "How to start it", conf.accent, true, v -> {
-            details.setVisibility(details.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
-        }));
-        details.setPadding(0, Ui.dp(this, 18), 0, 0);
-        startSteps(details);
-        startBox.addView(details);
         c.addView(startBox);
     }
 
-    /** How to start the engine: USB debugging and one command (or root). */
-    private void startSteps(LinearLayout c) {
-        c.addView(Ui.body(this, "Moving the whole screen needs a permission Android gives only to a computer "
-                + "(USB debugging) or root. Start the engine once after each restart:"));
-        String[] steps = {"Developer options → USB debugging on", "Connect to a computer with adb", "Run:"};
-        for (int i = 0; i < steps.length; i++) {
-            TextView t = Ui.text(this, (i + 1) + "   " + steps[i], 14, Ui.TEXT, Ui.SANS);
-            t.setPadding(0, 0, 0, Ui.dp(this, 8));
-            c.addView(t);
+    private void rebuildEngineActions(boolean rootAvailable) {
+        startBox.removeAllViews();
+        if (!rootAvailable) {
+            Button unavailable = Ui.button(this, "Root not Available", 0xFFFF3B30, true, v -> {
+                unavailableRootAttempt();
+            });
+            startBox.addView(unavailable, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            startBox.addView(Ui.gap(this, 6));
         }
-        c.addView(Ui.command(this, Starter.adbCommand(this), conf.accent));
-        c.addView(Ui.gap(this, 12));
-        LinearLayout r = Ui.row(this);
-        r.addView(Ui.button(this, "Copy", conf.accent, false, v -> {
-            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Kintline", Starter.adbCommand(this)));
-            Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show();
-        }));
-        if (Starter.hasRoot()) {
-            r.addView(Ui.gap(this, 10));
-            r.addView(Ui.button(this, "Start with root", conf.accent, true, v -> {
-                Toast.makeText(this, "Starting…", Toast.LENGTH_SHORT).show();
-                io.execute(() -> {
-                    String out = Starter.startWithRoot(this);
-                    main.post(() -> Toast.makeText(this, out, Toast.LENGTH_LONG).show());
+        LinearLayout row = Ui.row(this);
+        Button start = Ui.button(this, "Start with Root", conf.accent, rootAvailable && !engineAlive, v -> {
+            Toast.makeText(this, "Starting…", Toast.LENGTH_SHORT).show();
+            io.execute(() -> {
+                String result = Starter.startWithRoot(this);
+                boolean started = result.contains("Kintline engine started")
+                        || result.contains("Kintline engine is already running");
+                boolean needsCalibration = started && !Settings.conf(this).isConfigured();
+                boolean ready = !needsCalibration;
+                if (needsCalibration) {
+                    Conf current = Settings.conf(this);
+                    for (int i = 0; i < 50; i++) {
+                        if (EngineLink.alive(current)) {
+                            ready = true;
+                            break;
+                        }
+                        try {
+                            Thread.sleep(100);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                }
+                final boolean openCalibration = needsCalibration && ready;
+                final boolean calibrationTimedOut = needsCalibration && !ready;
+                main.post(() -> {
+                    Toast.makeText(this, result, Toast.LENGTH_LONG).show();
                 });
-            }));
-        }
-        c.addView(r);
-        c.addView(Ui.gap(this, 14));
-        c.addView(Ui.body(this, "No computer? Any adb shell on the phone works too (wireless debugging with "
-                + "Shizuku's rish or LADB): sh " + Starter.scriptPathForShell(this)));
-        c.addView(Ui.body(this, "Keep USB debugging on while you use Kintline: switching it off makes Android stop the engine."));
+            });
+        });
+        Button stop = Ui.button(this, "Stop the engine", conf.accent, rootAvailable && engineAlive, v -> {
+            io.execute(() -> {
+                String result = Starter.stopWithRoot();
+                main.post(() -> {
+                    Toast.makeText(this, result, Toast.LENGTH_LONG).show();
+                });
+            });
+        });
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        row.addView(start, half);
+        row.addView(Ui.gap(this, 8));
+        row.addView(stop, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        startBox.addView(row);
+    }
+
+    private void unavailableRootAttempt() {
+        io.execute(() -> {
+            boolean granted = Starter.requestRoot();
+            main.post(() -> {
+                if (!granted) Toast.makeText(this, "Unable to get Root", Toast.LENGTH_SHORT).show();
+                updateStatus();
+            });
+        });
     }
 
     /** What is on the strip, and the way to arrange it. */
@@ -1022,26 +1052,16 @@ public final class MainActivity extends Activity {
         line.addView(Ui.button(this, conf.isConfigured() ? "Calibrate again" : "Calibrate", conf.accent, false,
                 v -> startActivity(new Intent(this, CalibrateActivity.class))));
 
-        startSteps(section("Engine", body));
+        LinearLayout engine = section("Engine", body);
+        engine.addView(Ui.body(this, "Kintline requires root access to move the Android screen and run its engine. "
+                + "If root is not detected, tap Root not Available to request permission; once granted, use Start with Root. "
+                + "Kintline can then start the engine automatically after each reboot. "));
 
         LinearLayout safe = section("If something looks wrong", body);
         safe.addView(Ui.body(this, "Hold the power dots at the end of the strip for a second and the screen goes back to normal. "
                 + "Kintline also restores the screen by itself if it stops, crashes, or the phone shuts down. "
-                + "From a computer, this always works:"));
-        safe.addView(Ui.command(this, "adb shell wm size reset", conf.accent));
-        safe.addView(Ui.gap(this, 12));
-        safe.addView(Ui.button(this, "Stop the engine", conf.accent, false, v -> io.execute(() -> {
-            String result;
-            if (Starter.hasRoot()) {
-                result = Starter.stopWithRoot();
-            } else {
-                boolean ok = PanelService.command(Proto.QUIT) || EngineLink.oneShot(conf, Proto.QUIT);
-                result = ok ? "Stop requested; screen restoration may take a moment" : "The engine is not running";
-            }
-            String message = result;
-            main.post(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
-        })));
-
+                + "If the screen remains narrowed, use Stop the engine button above; the engine's recovery journal restores it."));
+        
         LinearLayout priv = section("Privacy", body);
         priv.addView(Ui.body(this, "Kintline collects nothing. No accounts, analytics, ads or tracking, and no backups to "
                 + "the cloud. Notifications are shown on the strip and kept only in memory. Your pictures and videos "
@@ -1057,12 +1077,11 @@ public final class MainActivity extends Activity {
         int lamp;
         if (!engineAlive && BootReceiver.screenLeftNarrowed(this)) {
             head = "ENGINE OFF · SCREEN STILL NARROWED";
-            s = "The engine stopped while the strip was on (a restart, or USB debugging switched off). Start it again, "
-                    + "or restore the normal screen from a computer: adb shell wm size reset";
+            s = "The engine stopped while the strip was on. Start it again with root to restore the screen.";
             lamp = 0xFFFF3B30;
         } else if (!engineAlive) {
             head = "ENGINE OFF";
-            s = "Start it once after each restart.";
+            s = "Start it with root. It will start automatically after each restart.";
             lamp = 0xFFFF3B30;
         } else if (!conf.isConfigured()) {
             head = "ENGINE ON · NOT CALIBRATED";
@@ -1089,7 +1108,17 @@ public final class MainActivity extends Activity {
             enabledSwitch.setChecked(conf.enabled);
             busy = false;
         }
-        if (startBox != null) startBox.setVisibility(engineAlive ? View.GONE : View.VISIBLE);
+        if (startBox != null) {
+            boolean rootAvailable = Starter.hasRoot();
+            if (!actionsBuilt || rootAvailable != lastRootAvailable || actionEngineState != engineAlive
+                    || actionAccent != conf.accent) {
+                rebuildEngineActions(rootAvailable);
+                lastRootAvailable = rootAvailable;
+                actionEngineState = engineAlive;
+                actionAccent = conf.accent;
+                actionsBuilt = true;
+            }
+        }
         if (notifAccess != null) {
             boolean has = NotifListener.hasAccess(this);
             notifAccess.setText(has ? "" : "→ ALLOW NOTIFICATION ACCESS");

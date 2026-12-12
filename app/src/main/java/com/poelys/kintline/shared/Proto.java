@@ -4,7 +4,7 @@
 package com.poelys.kintline.shared;
 
 /**
- * Wire protocol between the app and the engine over 127.0.0.1 TCP.
+ * Wire protocol between the app and the engine over a local abstract Unix-domain socket.
  * Every message is one type byte followed by a payload written with DataOutputStream.
  */
 public final class Proto {

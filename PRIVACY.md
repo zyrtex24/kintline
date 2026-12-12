@@ -18,13 +18,13 @@ copied to Google or to another phone.
 
 ## Permissions
 
-- **Internet (network sockets):** Android needs this for any socket, even one inside the phone.
-  Kintline uses it **only** to connect the app to its own engine at `127.0.0.1` (localhost) on the
-  same phone. It never contacts any server.
+- **Local engine connection:** The app communicates with its own engine through an abstract
+  Unix-domain socket on the same phone. It does not open a network socket, contact a server or
+  require `INTERNET` permission.
 - **Notification access** (optional): see above.
 - **Foreground service:** keeps the strip drawn while you use other apps.
-- **Run at startup:** with root, restarts the engine after a reboot; otherwise checks that the
-  screen came back at its normal size.
+- **Run at startup:** with root, restarts the engine after a reboot when the strip is enabled and
+  configured.
 - **Vibrate:** a light tick when you tap a strip button.
 
 ## Contact

@@ -11,7 +11,7 @@ import android.view.MotionEvent;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 
-/** Display info, input injection and shell commands, as the adb shell user. */
+/** Display info, input injection and shell commands, running with root privileges. */
 final class Sys {
     private Sys() {}
 
@@ -111,7 +111,7 @@ final class Sys {
         return android.view.KeyCharacterMap.VIRTUAL_KEYBOARD;
     }
 
-    /** Runs a shell command (as the shell user) and returns its output. */
+    /** Runs a shell command with the engine's privileges and returns its output. */
     static String exec(String... cmd) {
         try {
             Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();

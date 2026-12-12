@@ -13,8 +13,8 @@ import java.nio.file.Files;
 import java.util.Locale;
 
 /**
- * Reads the touchscreen's raw evdev stream (the shell user is in the "input" group). The system
- * keeps receiving the same events: this reader never grabs the device, it only watches.
+ * Reads the touchscreen's raw evdev stream with the engine's privileged access. The system keeps
+ * receiving the same events: this reader never grabs the device, it only watches.
  *
  * Multi-touch protocol B. Coordinates are converted to natural panel pixels before the router
  * sees them.
@@ -47,8 +47,8 @@ final class TouchReader extends Thread {
     static TouchReader open(Sink sink) {
         String best = fromSysfs();
         if (best == null) {
-            // Some vendors' SELinux policy (e.g. Samsung S21 FE) denies the shell user the sysfs
-            // files, while getevent -p still works: shell is in the "input" group.
+            // Some vendors' SELinux policy (e.g. Samsung S21 FE) denies the engine access to sysfs,
+            // while getevent -p may still expose the device information.
             best = fromGetevent(Sys.exec("getevent", "-p"));
             if (best != null) Log.i("touchscreen found via getevent -p (sysfs not readable)");
         }

@@ -20,7 +20,7 @@ import java.nio.ByteBuffer;
  * Screen recorder for demos. Android's own screenrecord films only the logical display area, so it
  * cuts the strip off. This one mirrors the panel with the same projection the engine puts on the
  * real screen, so the recording shows exactly what the panel shows. Writes an MP4 to a file
- * only the shell user can read (pull it with adb).
+ * stored in the developer-accessible temporary directory.
  */
 final class Recorder {
     static final String OUT = "/data/local/tmp/kintline-demo.mp4";

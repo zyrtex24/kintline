@@ -16,7 +16,7 @@ import java.util.Properties;
  *
  * The file lives in the app's external files dir, e.g.
  * /sdcard/Android/data/com.poelys.kintline/files/kintline.conf, which the app can write without any
- * permission and the adb shell user (the engine) can read. Other apps cannot read it.
+ * permission and the root engine can read. Other apps cannot read it.
  */
 public final class Conf {
     public static final String PACKAGE = "com.poelys.kintline";

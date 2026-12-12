@@ -16,10 +16,7 @@ import android.view.Display;
 
 import com.poelys.kintline.shared.Conf;
 
-/**
- * After a restart: with root, start the engine again. Without root, check that the screen is its
- * normal size; if a crash left it narrowed, say how to fix it.
- */
+/** After a restart, restart the configured engine with root or warn if the screen stayed narrowed. */
 public final class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
@@ -62,10 +59,9 @@ public final class BootReceiver extends BroadcastReceiver {
         nm.notify(2, new Notification.Builder(c, "alerts")
                 .setSmallIcon(com.poelys.kintline.R.drawable.ic_stat)
                 .setContentTitle("Screen is still narrowed")
-                .setContentText("Start Kintline's engine again, or run: adb shell wm size reset")
+                .setContentText("Open Kintline and start the engine to restore the strip")
                 .setStyle(new Notification.BigTextStyle().bigText("The phone restarted while Kintline was on. "
-                        + "Start the engine again to bring the strip back, or restore the normal screen from a computer with: "
-                        + "adb shell wm size reset"))
+                        + "Open Kintline and start the engine to restore the strip."))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build());

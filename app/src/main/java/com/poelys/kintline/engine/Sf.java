@@ -12,8 +12,8 @@ import android.view.SurfaceControl;
 import java.lang.reflect.Method;
 
 /**
- * SurfaceFlinger access for a process running as the adb shell user, which holds
- * ACCESS_SURFACE_FLINGER. Everything here is a hidden API, reached by reflection.
+ * SurfaceFlinger access for the privileged engine process. Everything here is a hidden API,
+ * reached by reflection.
  */
 final class Sf {
     private Sf() {}
