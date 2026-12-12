@@ -29,7 +29,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Arranging the strip happens on the strip itself: while this page is open the edge is in edit mode.
+ * Arranging the sidebar happens on the sidebar itself: while this page is open the edge is in edit mode.
  * Tap a block there to choose it, drag it to move it, drag it off the edge to remove it, drag an app,
  * tile or button inside its block to reorder it. This page holds what the edge can't: themes to start
  * from, blocks to add, and the chosen block's options.
@@ -68,7 +68,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
         super.onDestroy();
     }
 
-    // ---------------------------------------------------------------- strip events (main thread)
+    // ---------------------------------------------------------------- sidebar events (main thread)
 
     @Override
     public void onBlockSelected(int index, String id) {
@@ -113,8 +113,8 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
         content.addView(title);
         boolean live = PanelService.running() && conf.enabled;
         TextView how = Ui.mono(this, live
-                ? "TAP A BLOCK ON THE EDGE TO CHOOSE IT.\nDRAG IT TO MOVE IT. DRAG IT OFF THE EDGE TO REMOVE IT.\nDRAG AN APP, TILE OR BUTTON TO REORDER IT."
-                : "TURN THE STRIP ON TO ARRANGE IT RIGHT ON THE EDGE.\nUNTIL THEN, USE MOVE AND REMOVE BELOW.", 10.5f, Ui.ink(conf.accent));
+                ? "TAP A BLOCK ON THE SIDEBAR TO CHOOSE IT.\nDRAG IT TO MOVE IT. DRAG IT OFF THE EDGE TO REMOVE IT.\nDRAG AN APP, TILE OR BUTTON TO REORDER IT."
+                : "TURN THE SIDEBAR ON TO ARRANGE IT RIGHT ON THE EDGE.\nUNTIL THEN, USE MOVE AND REMOVE BUTTONS BELOW.", 10.5f, Ui.ink(conf.accent));
         how.setLetterSpacing(0.12f);
         how.setLineSpacing(0, 1.5f);
         how.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 26));
@@ -150,14 +150,14 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
         }));
         TextView note = Ui.body(this, Settings.LAYOUT_CUSTOM.equals(layout)
                 ? "Your own arrangement. Picking a theme replaces it."
-                : "A starting point. Change anything; it becomes your own arrangement.");
+                : "A starting point. Change anything; it becomes your own setup.");
         note.setTextSize(12);
         note.setPadding(0, Ui.dp(this, 10), 0, 0);
         c.addView(note);
     }
 
     private void addSection() {
-        LinearLayout c = section("Add to the strip");
+        LinearLayout c = section("Add to the sidebar");
         List<String> blocks = Settings.blocks(this);
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
@@ -176,17 +176,17 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
             row.addView(Ui.gap(this, 8));
         }
         if (row.getChildCount() == 0) {
-            c.addView(Ui.body(this, "Everything is on the strip."));
+            c.addView(Ui.body(this, "Everything is on the sidebar."));
             return;
         }
         hs.addView(row);
         c.addView(hs);
     }
 
-    /** Saved a change: redraw the strip and this page. */
+    /** Saved a change: redraw the sidebar and this page. */
     private void changed() {
         PanelService.refresh(this);
-        build();
+        //build();
     }
 
     // ---------------------------------------------------------------- the chosen block
@@ -195,9 +195,9 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
         options.removeAllViews();
         List<String> blocks = Settings.blocks(this);
         if (selected < 0 || selected >= blocks.size()) {
-            LinearLayout sec = Ui.section(this, String.format(Locale.US, "%02d", sectionNo + 1), "Chosen block", conf.accent);
+            LinearLayout sec = Ui.section(this, String.format(Locale.US, "%02d", sectionNo + 1), "Active widgets", conf.accent);
             options.addView(sec);
-            Ui.body(sec).addView(Ui.body(this, "Tap a block on the edge to set it up here."));
+            Ui.body(sec).addView(Ui.body(this, "Tap a widget on the sidebar to show its settings."));
             listAll(Ui.body(sec), blocks);
             return;
         }
@@ -208,15 +208,15 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
         switch (id) {
             case "clock": clockOptions(c); break;
             case "date": c.addView(Ui.body(this, "The day and date, in your phone's language.")); break;
-            case "battery": c.addView(Ui.body(this, "Charge in dots and numbers. Turns red when low.")); break;
-            case "notifications": accessOptions(c, "Icons of your notifications, then the latest message. Tap an icon to read it, "
+            case "battery": c.addView(Ui.body(this, "Charge percentage. Turns red when low & green when charging.")); break;
+            case "notifications": accessOptions(c, "Icons of your notifications, then the latest message. Tap an icon to select it, "
                     + "tap the message to open the app."); break;
-            case "player": accessOptions(c, "Cover, title and controls of whatever is playing, in any app. "
-                    + "Tap the cover to open the app."); break;
+            case "player": accessOptions(c, "Title, cover and controls of whatever is playing, in any app. "
+                    + "Tap to open the app."); break;
             case "apps": appsOptions(c); break;
             case "tiles": tilesOptions(c); break;
             case "buttons": buttonsOptions(c); break;
-            case "separator": c.addView(Ui.body(this, "A thin divider line between neighbouring widgets. It takes up only the line's width.")); break;
+            case "separator": c.addView(Ui.body(this, "A thin line, a nice compact separator.")); break;
             default: c.addView(Ui.body(this, "Empty room. Put it between blocks to push them apart."));
         }
         c.addView(Ui.gap(this, 16));
@@ -236,7 +236,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
         c.addView(r);
     }
 
-    /** Without the strip on, the order as a list (tap one to choose it). */
+    /** Without the sidebar on, the order as a list (tap one to choose it). */
     private void listAll(LinearLayout c, List<String> blocks) {
         for (int i = 0; i < blocks.size(); i++) {
             final int idx = i;
@@ -266,8 +266,8 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
     }
 
     private void clockOptions(LinearLayout c) {
-        c.addView(Ui.body(this, "Hours over minutes, in dots. 12 or 24 hours follows your phone."));
-        c.addView(Ui.body(this, "Change the strip colour with the colour wheel in the main settings."));
+        c.addView(Ui.body(this, "Simple vertical clock (horizontal in landscape), hour format follows system setting."));
+        c.addView(Ui.body(this, "Change the color in the Color section in main settings."));
     }
 
     private void accessOptions(LinearLayout c, String what) {
@@ -283,7 +283,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
     }
 
     private void tilesOptions(LinearLayout c) {
-        c.addView(Ui.body(this, "Tap a tile on the edge to switch it. Drag tiles there to reorder them."));
+        c.addView(Ui.body(this, "Tap a tile on the sidebar to toggle it. Drag tiles on the sidebar to reorder them."));
         List<String> on = Settings.tiles(this);
         for (String id : Settings.ALL_TILES) {
             CheckBox cb = check(Glyphs.label(id), on.contains(id));
@@ -299,7 +299,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
     }
 
     private void buttonsOptions(LinearLayout c) {
-        c.addView(Ui.body(this, "Drag buttons on the edge to reorder them."));
+        c.addView(Ui.body(this, "Drag buttons on the sidebar to reorder them."));
         List<String> on = Settings.buttons(this);
         for (String id : Settings.ALL_BUTTONS) {
             CheckBox cb = check(Glyphs.label(id), on.contains(id));
@@ -315,7 +315,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
     }
 
     private void appsOptions(LinearLayout c) {
-        c.addView(Ui.body(this, "Up to " + Settings.MAX_APPS + ". Drag them on the edge to reorder them."));
+        c.addView(Ui.body(this, "Up to " + Settings.MAX_APPS + ". Drag them on the sidebar to reorder them."));
         LinearLayout list = Ui.column(this);
         c.addView(list);
         TextView wait = Ui.mono(this, "LOADING APPS…", 11, Ui.FAINT);
@@ -336,7 +336,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
                 if (isFinishing()) return;
                 list.removeAllViews();
                 List<String> chosen = Settings.apps(this);
-                // The ones on the strip first, in their order, then the rest.
+                // The ones on the sidebar first, in their order, then the rest.
                 List<String[]> ordered = new ArrayList<>();
                 for (String p : chosen) for (String[] a : apps) if (a[1].equals(p)) ordered.add(a);
                 for (String[] a : apps) if (!chosen.contains(a[1])) ordered.add(a);

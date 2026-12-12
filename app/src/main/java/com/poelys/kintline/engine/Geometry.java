@@ -25,7 +25,7 @@ final class Geometry {
     final int band;
     /** Where the OS is drawn (oriented). */
     final Rect ui;
-    /** The dead strip, where the panel lives (oriented). */
+    /** The dead sidebar, where the panel lives (oriented). */
     final Rect panel;
     /** The rect the system's touch filter accepts new touches in (it assumes centered content). */
     final Rect touchFrame;

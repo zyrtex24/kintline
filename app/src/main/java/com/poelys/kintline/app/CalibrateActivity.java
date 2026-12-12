@@ -31,9 +31,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Full-screen calibration. The strip is paused so the screen is its normal size; the user drags
+ * Full-screen calibration. The sidebar is paused so the screen is its normal size; the user drags
  * two markers onto the first and the last column of the line(s). Everything between the screen
- * edge and the last marker becomes the strip; the UI starts right after it.
+ * edge and the last marker becomes the sidebar; the UI starts right after it.
  */
 public final class CalibrateActivity extends Activity {
     private static final String[] EDGES = {Conf.EDGE_LEFT, Conf.EDGE_RIGHT, Conf.EDGE_TOP, Conf.EDGE_BOTTOM};
@@ -68,7 +68,7 @@ public final class CalibrateActivity extends Activity {
         panel.setBackground(Ui.rect(0xF2050505, Ui.EDGE, 1, 2, this));
         int p = Ui.dp(this, 16);
         panel.setPadding(p, p, p, p);
-        TextView title = Ui.text(this, "Where is the line?", 20, Ui.TEXT, Ui.SANS_LIGHT);
+        TextView title = Ui.text(this, "Set the bar width", 20, Ui.TEXT, Ui.SANS_LIGHT);
         title.setGravity(Gravity.CENTER);
         panel.addView(title);
         TextView help = Ui.text(this, "Drag the white marker onto the first column of the line, the orange one onto "
@@ -103,7 +103,7 @@ public final class CalibrateActivity extends Activity {
         plp.topMargin = plp.bottomMargin = Ui.dp(this, 40);
         root.addView(panel, plp);
 
-        waiting = Ui.mono(this, "PAUSING THE STRIP…", 12, Ui.SUB);
+        waiting = Ui.mono(this, "PAUSING THE SIDEBAR…", 12, Ui.SUB);
         waiting.setGravity(Gravity.CENTER);
         waiting.setBackgroundColor(Color.BLACK);
         root.addView(waiting, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -174,7 +174,7 @@ public final class CalibrateActivity extends Activity {
         conf.strip = strip;
         conf.band = band;
         if (!conf.isConfigured()) {
-            readout.setText("That strip is too " + (strip * 100 < across ? "thin" : "wide") + ". Move the markers.");
+            readout.setText("That bar is too " + (strip * 100 < across ? "thin" : "wide") + ". Move the markers.");
             readout.setTextColor(0xFFFF3B30);
             return;
         }
@@ -209,7 +209,7 @@ public final class CalibrateActivity extends Activity {
         boolean nearSide = edge.equals(Conf.EDGE_LEFT) || edge.equals(Conf.EDGE_TOP);
         int strip = nearSide ? hi + 1 : across - lo;
         readout.setTextColor(Ui.TEXT);
-        readout.setText("Strip " + strip + " px (" + Math.round(strip * 100f / across) + "%) · lines " + (hi - lo + 1) + " px");
+        readout.setText(strip + "px (" + Math.round(strip * 100f / across) + "%) · lines " + (hi - lo + 1) + "px");
     }
 
     /** The two markers, drawn as 1 px lines across the screen with grab handles. */
@@ -233,7 +233,7 @@ public final class CalibrateActivity extends Activity {
             return edge.equals(Conf.EDGE_LEFT) || edge.equals(Conf.EDGE_RIGHT);
         }
 
-        /** Panel size across the strip, in physical pixels (natural orientation). */
+        /** Panel size across the sidebar, in physical pixels (natural orientation). */
         int across() {
             Point real = new Point();
             getDisplay().getRealSize(real);

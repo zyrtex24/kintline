@@ -23,7 +23,7 @@ public final class Conf {
     public static final String FILE = "kintline.conf";
     public static final String DEFAULT_DIR = "/sdcard/Android/data/" + PACKAGE + "/files";
 
-    /** Which physical edge (in the phone's natural, upright orientation) the dead strip is on. */
+    /** Which physical edge (in the phone's natural, upright orientation) the dead sidebar is on. */
     public static final String EDGE_LEFT = "left";
     public static final String EDGE_RIGHT = "right";
     public static final String EDGE_TOP = "top";
@@ -37,31 +37,31 @@ public final class Conf {
         return "kintline_" + port;
     }
     public String edge = EDGE_LEFT;
-    /** Strip thickness in pixels, measured when the panel was {@link #ref} pixels across. */
+    /** sidebar thickness in pixels, measured when the panel was {@link #ref} pixels across. */
     public int strip = 0;
     /** Panel width (left/right edge) or height (top/bottom edge) in px when {@link #strip} was measured. */
     public int ref = 0;
     /**
-     * Thickness of the band holding the line(s), at the inner end of the strip, in px at {@link #ref}.
-     * Calibration: "lines start" marker = strip - band, "lines end" marker = strip.
+     * Thickness of the band holding the line(s), at the inner end of the sidebar, in px at {@link #ref}.
+     * Calibration: "lines start" marker = sidebar - band, "lines end" marker = sidebar.
      */
     public int band = 0;
     /** Fill gestures that start in the band the system's touch filter ignores. */
     public boolean deadZone = true;
     /** ARGB accent, defaults to a bright "line green". */
     public int accent = 0xFF39FF5A;
-    /** Whether the user wants the shift on. The strip's OFF button and the app's switch flip it. */
+    /** Whether the user wants the shift on. The sidebar's OFF button and the app's switch flip it. */
     public boolean enabled = true;
-    /** "compact": keyboard stays beside the strip. "full": the screen widens while typing. */
+    /** "compact": keyboard stays beside the sidebar. "full": the screen widens while typing. */
     public String keyboard = KEYBOARD_COMPACT;
 
-    /** Optional video behind the strip (a file the engine can read), "" for none. */
+    /** Optional video behind the sidebar (a file the engine can read), "" for none. */
     public String video = "";
-    /** Which part of the video the strip shows, 0-100 along its long side. */
+    /** Which part of the video the sidebar shows, 0-100 along its long side. */
     public int videoPos = 50;
     /** Loop while the screen is on, instead of playing once per wake-up. */
     public boolean videoLoop = false;
-    /** A dim strip on the Always On Display, when the phone shows one. */
+    /** A dim sidebar on the Always On Display, when the phone shows one. */
     public boolean aod = true;
 
     public static final String KEYBOARD_COMPACT = "compact";
@@ -71,18 +71,18 @@ public final class Conf {
         return EDGE_LEFT.equals(edge) || EDGE_RIGHT.equals(edge);
     }
 
-    /** Calibrated, and the strip is a sane size: at least 1% and at most 40% of the panel. */
+    /** Calibrated, and the sidebar is a sane size: at least 1% and at most 40% of the panel. */
     public boolean isConfigured() {
         return strip > 0 && ref > 0 && strip * 100 >= ref && strip * 100 <= ref * 40;
     }
 
-    /** Strip thickness scaled to the panel's current resolution (users may switch FHD/QHD). */
+    /** sidebar thickness scaled to the panel's current resolution (users may switch FHD/QHD). */
     public int stripFor(int across) {
         if (!isConfigured()) return 0;
         return Math.round(strip * (float) across / ref);
     }
 
-    /** Line band thickness scaled the same way, never more than the strip. */
+    /** Line band thickness scaled the same way, never more than the sidebar. */
     public int bandFor(int across) {
         if (!isConfigured()) return 0;
         return Math.min(stripFor(across), Math.round(Math.max(0, band) * (float) across / ref));

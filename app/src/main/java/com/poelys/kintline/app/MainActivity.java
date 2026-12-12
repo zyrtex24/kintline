@@ -119,7 +119,7 @@ public final class MainActivity extends Activity {
     // ---------------------------------------------------------------- layout
 
     private LinearLayout root;
-    // Keep the settings page at its current position when a colour selection rebuilds its views.
+    // Keep the settings page at its current position when a color selection rebuilds its views.
     private ScrollView pageScroll;
 
     private void build() {
@@ -140,7 +140,6 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(scroll);
-        // Rebuilding after the picker commits a colour must not send the user back to the top.
         // Restore after layout so the ScrollView has its updated content and scroll range.
         scroll.post(() -> scroll.scrollTo(0, previousScrollY));
 
@@ -153,7 +152,7 @@ public final class MainActivity extends Activity {
         stripCard();
         contentSizeCard();
         backgroundCard();
-        colourCard();
+        colorCard();
         messagesCard();
         keyboardCard();
         advanced();
@@ -192,7 +191,7 @@ public final class MainActivity extends Activity {
         lp.bottomMargin = Ui.dp(this, 4);
         r.addView(line, lp);
         words.addView(r);
-        TextView tag = Ui.mono(this, "A STRIP FOR THE BROKEN EDGE", 11, Ui.FAINT);
+        TextView tag = Ui.mono(this, "A SIDEBAR FOR THE BROKEN EDGE", 11, Ui.FAINT);
         tag.setLetterSpacing(0.18f);
         tag.setPadding(0, Ui.dp(this, 10), 0, 0);
         words.addView(tag);
@@ -221,7 +220,7 @@ public final class MainActivity extends Activity {
         lampRow.setPadding(0, 0, 0, Ui.dp(this, 10));
         c.addView(lampRow);
         status = Ui.body(this, "");
-        enabledSwitch = Ui.toggle(this, "Strip on", conf.enabled, conf.accent);
+        enabledSwitch = Ui.toggle(this, "Enable Sidebar", conf.enabled, conf.accent);
         enabledSwitch.setOnCheckedChangeListener((v, on) -> {
             if (busy) return;
             if (on && !conf.isConfigured()) {
@@ -233,9 +232,6 @@ public final class MainActivity extends Activity {
         });
         c.addView(enabledSwitch);
         c.addView(status);
-        if (!conf.isConfigured()) {
-            c.addView(Ui.button(this, "Calibrate the line", conf.accent, true, v -> startActivity(new Intent(this, CalibrateActivity.class))));
-        }
         startBox = Ui.column(this);
         startBox.setPadding(0, Ui.dp(this, 6), 0, 0);
         c.addView(startBox);
@@ -244,7 +240,7 @@ public final class MainActivity extends Activity {
     private void rebuildEngineActions(boolean rootAvailable) {
         startBox.removeAllViews();
         if (!rootAvailable) {
-            Button unavailable = Ui.button(this, "Root not Available", 0xFFFF3B30, true, v -> {
+            Button unavailable = Ui.button(this, "Get Root Access", 0xFFFF3B30, true, v -> {
                 unavailableRootAttempt();
             });
             startBox.addView(unavailable, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -252,7 +248,7 @@ public final class MainActivity extends Activity {
             startBox.addView(Ui.gap(this, 6));
         }
         LinearLayout row = Ui.row(this);
-        Button start = Ui.button(this, "Start with Root", conf.accent, rootAvailable && !engineAlive, v -> {
+        Button start = Ui.button(this, "Start", conf.accent, rootAvailable && !engineAlive, v -> {
             Toast.makeText(this, "Starting…", Toast.LENGTH_SHORT).show();
             io.execute(() -> {
                 String result = Starter.startWithRoot(this);
@@ -282,7 +278,7 @@ public final class MainActivity extends Activity {
                 });
             });
         });
-        Button stop = Ui.button(this, "Stop the engine", conf.accent, rootAvailable && engineAlive, v -> {
+        Button stop = Ui.button(this, "Stop", conf.accent, rootAvailable && engineAlive, v -> {
             io.execute(() -> {
                 String result = Starter.stopWithRoot();
                 main.post(() -> {
@@ -307,21 +303,25 @@ public final class MainActivity extends Activity {
         });
     }
 
-    /** What is on the strip, and the way to arrange it. */
+    /** What is on the sidebar, and the way to arrange it. */
     private void stripCard() {
-        LinearLayout c = section("Strip");
+        LinearLayout c = section("Widgets");
         List<String> blocks = Settings.blocks(this);
         List<String> names = new ArrayList<>();
         for (String b : blocks) names.add(Settings.blockLabel(b));
         String layout = Settings.layout(this);
-        String theme = Settings.LAYOUT_CUSTOM.equals(layout) ? "Your own" : Character.toUpperCase(layout.charAt(0)) + layout.substring(1);
+        String theme = Settings.LAYOUT_CUSTOM.equals(layout) ? "Custom layout" : Character.toUpperCase(layout.charAt(0)) + layout.substring(1);
         c.addView(Ui.label(this, theme));
-        TextView list = Ui.text(this, names.isEmpty() ? "Nothing yet" : String.join("  ·  ", names), 15, Ui.TEXT, Ui.SANS);
+        TextView list = Ui.text(this, names.isEmpty() ? "Empty" : String.join(" · ", names), 15, Ui.TEXT, Ui.SANS);
         list.setPadding(0, 0, 0, Ui.dp(this, 16));
         c.addView(list);
-        c.addView(Ui.button(this, "Customize on the edge", conf.accent, true, v -> startActivity(new Intent(this, CustomizeActivity.class))));
+        c.addView(Ui.button(this, "Customize Widgets", conf.accent, true, v -> startActivity(new Intent(this, CustomizeActivity.class))));
         c.addView(Ui.gap(this, 14));
-        Switch aod = Ui.toggle(this, "Dim strip on Always On Display", conf.aod, conf.accent);
+        Switch aod = Ui.toggle(this, "Dim sidebar on AOD", conf.aod, conf.accent);
+        aod.setTextColor(Ui.FAINT);
+        aod.setTextSize(11);
+        aod.setTypeface(Ui.MONO);
+        aod.setLetterSpacing(0.14f);
         aod.setOnCheckedChangeListener((v, on) -> apply(k -> k.aod = on));
         c.addView(aod);
         TextView note = Ui.body(this, "When your phone's Always On Display is on: the date, battery and message icons, dimmed on black. "
@@ -331,20 +331,20 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * Each input field changes only the corresponding drawn icon or text field. The strip block
+     * Each input field changes only the corresponding drawn icon or text field. The sidebar block
      * touch targets remain unchanged; list cells grow only when scaled artwork needs the room.
      */
     private void contentSizeCard() {
-        LinearLayout c = section("Icon & text sizes");
-        c.addView(Ui.body(this, "Enter an additive size adjustment in dp; positive values enlarge, negative values reduce, and 0 keeps the original size."));
+        LinearLayout c = section("Icon & Text Sizes");
+        c.addView(Ui.body(this, "Adjust the size with positive or negative numbers, start with single digit numbers!"
+                + " Positive numbers increase & Negative numbers reduce size, 0 = original size."));
 
         TextView iconHeading = Ui.label(this, "ICONS");
         iconHeading.setTextColor(conf.accent);
         iconHeading.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
         c.addView(iconHeading);
 
-        Switch launcherIcons = Ui.toggle(this, "Use Launcher app icons", Settings.useLauncherAppIcons(this), conf.accent);
-        // Match the compact typography used by the individual size-setting labels.
+        Switch launcherIcons = Ui.toggle(this, "Colored App Icons", Settings.useLauncherAppIcons(this), conf.accent);
         launcherIcons.setTextColor(Ui.FAINT);
         launcherIcons.setTextSize(11);
         launcherIcons.setTypeface(Ui.MONO);
@@ -424,7 +424,7 @@ public final class MainActivity extends Activity {
                 field.setError(null);
                 PanelService.refresh(this);
             } else {
-                field.setError("Enter a number, e.g. +2 or -1");
+                field.setError("Enter a number, eg. +2 or -1");
             }
         };
         field.setOnEditorActionListener((v, actionId, event) -> {
@@ -435,16 +435,16 @@ public final class MainActivity extends Activity {
     }
 
     /** Accent editor: built-in/custom swatches, editable HEX and synchronised HSL controls. */
-    private void colourCard() {
-        LinearLayout c = section("Colour");
+    private void colorCard() {
+        LinearLayout c = section("Color");
         LinearLayout top = Ui.row(this);
         LinearLayout presetColumn = Ui.column(this);
-        presetColumn.addView(Ui.label(this, "Color presets"));
+        presetColumn.addView(Ui.label(this, "Color Presets"));
         LinearLayout presets = Ui.row(this);
-        for (int colour : Settings.ACCENTS) {
-            View swatch = colourSwatch(colour, colour == conf.accent);
+        for (int color : Settings.ACCENTS) {
+            View swatch = colorSwatch(color, color == conf.accent);
             swatch.setOnClickListener(v -> {
-                apply(k -> k.accent = colour);
+                apply(k -> k.accent = color);
                 build();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26));
@@ -465,8 +465,8 @@ public final class MainActivity extends Activity {
         hexPrefix.setIncludeFontPadding(false);
         hexPrefix.setPadding(0, 0, 0, 0);
         hexPrefix.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        FrameLayout.LayoutParams prefixLp = new FrameLayout.LayoutParams(Ui.dp(this, 28), -1, Gravity.LEFT | Gravity.CENTER_VERTICAL);
-        prefixLp.leftMargin = Ui.dp(this, 8);
+        FrameLayout.LayoutParams prefixLp = new FrameLayout.LayoutParams(Ui.dp(this, 20), -1, Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        prefixLp.leftMargin = Ui.dp(this, 12);
         hexBox.addView(hexPrefix, prefixLp);
         EditText hex = new EditText(this);
         hex.setSingleLine(true);
@@ -495,7 +495,7 @@ public final class MainActivity extends Activity {
         hex.setBackgroundColor(Color.TRANSPARENT);
         FrameLayout.LayoutParams hexLp = new FrameLayout.LayoutParams(-1, -1);
         hexBox.addView(hex, hexLp);
-        hexColumn.addView(hexBox, new LinearLayout.LayoutParams(Ui.dp(this, 92), Ui.dp(this, 38)));
+        hexColumn.addView(hexBox, new LinearLayout.LayoutParams(Ui.dp(this, 86), Ui.dp(this, 38)));
         top.addView(hexColumn);
         c.addView(top);
 
@@ -513,8 +513,8 @@ public final class MainActivity extends Activity {
 
         Runnable syncUi = () -> {
             syncing[0] = true;
-            int colour = hslToColor(values[0], values[1], values[2]);
-            hex.setText(String.format(java.util.Locale.US, "%06X", colour & 0xFFFFFF));
+            int color = hslToColor(values[0], values[1], values[2]);
+            hex.setText(String.format(java.util.Locale.US, "%06X", color & 0xFFFFFF));
             for (int i = 0; i < 3; i++) {
                 bars[i].setValue(values[i] / (i == 0 ? 360f : 100f));
                 bars[i].setGradient(sliderGradient(i, values));
@@ -522,15 +522,15 @@ public final class MainActivity extends Activity {
             }
             syncing[0] = false;
         };
-        java.util.function.IntConsumer updateColour = colour -> {
-            int opaque = 0xFF000000 | (colour & 0xFFFFFF);
+        java.util.function.IntConsumer updatecolor = color -> {
+            int opaque = 0xFF000000 | (color & 0xFFFFFF);
             float[] hslValues = colorToHsl(opaque);
             values[0] = hslValues[0]; values[1] = hslValues[1]; values[2] = hslValues[2];
             syncUi.run();
         };
         Runnable commit = () -> {
-            int colour = hslToColor(values[0], values[1], values[2]);
-            apply(k -> k.accent = colour);
+            int color = hslToColor(values[0], values[1], values[2]);
+            apply(k -> k.accent = color);
         };
 
         for (int i = 0; i < 3; i++) {
@@ -538,10 +538,10 @@ public final class MainActivity extends Activity {
             LinearLayout line = Ui.row(this);
             ColorSlider bar = new ColorSlider(this, values[i] / (i == 0 ? 360f : 100f), sliderGradient(i, values), fraction -> {
                 // Keep the three HSL components independent while dragging. Converting the
-                // intermediate RGB colour back to HSL here quantises the untouched channels.
+                // intermediate RGB color back to HSL here quantises the untouched channels.
                 values[index] = fraction * (index == 0 ? 360f : 100f);
-                int colour = hslToColor(values[0], values[1], values[2]);
-                hex.setText(String.format(java.util.Locale.US, "%06X", colour & 0xFFFFFF));
+                int color = hslToColor(values[0], values[1], values[2]);
+                hex.setText(String.format(java.util.Locale.US, "%06X", color & 0xFFFFFF));
                 for (int j = 0; j < 3; j++) {
                     bars[j].setGradient(sliderGradient(j, values));
                     if (!numberFields[j].hasFocus()) numberFields[j].setText(String.valueOf(Math.round(values[j])));
@@ -587,12 +587,12 @@ public final class MainActivity extends Activity {
         Runnable applyHex = () -> {
             String raw = hex.getText().toString().trim();
             if (raw.matches("(?i)[0-9a-f]{6}")) {
-                int colour = 0xFF000000 | Integer.parseInt(raw, 16);
-                updateColour.accept(colour);
+                int color = 0xFF000000 | Integer.parseInt(raw, 16);
+                updatecolor.accept(color);
                 commit.run();
                 hex.setError(null);
             } else {
-                hex.setError("Enter 6 HEX digits");
+                hex.setError("Enter a valid code");
             }
         };
         hex.setOnEditorActionListener((v, actionId, event) -> {
@@ -601,7 +601,7 @@ public final class MainActivity extends Activity {
         });
         hex.setOnFocusChangeListener((v, focused) -> { if (!focused) applyHex.run(); });
 
-    TextView customTitle = Ui.label(this, "Custom presets");
+    TextView customTitle = Ui.label(this, "Custom Presets");
         LinearLayout.LayoutParams customTitleLp = new LinearLayout.LayoutParams(-1, -2);
         customTitleLp.topMargin = Ui.dp(this, 12);
         c.addView(customTitle, customTitleLp);
@@ -609,8 +609,8 @@ public final class MainActivity extends Activity {
         final Runnable[] refreshCustom = new Runnable[1];
         refreshCustom[0] = () -> {
             customRow.removeAllViews();
-            for (int colour : Settings.customAccents(this)) {
-                View swatch = colourSwatch(colour, false);
+            for (int color : Settings.customAccents(this)) {
+                View swatch = colorSwatch(color, false);
                 final boolean[] overwritten = {false};
                 final boolean[] deleted = {false};
                 final Runnable[] overwriteTask = new Runnable[1];
@@ -626,7 +626,7 @@ public final class MainActivity extends Activity {
                     Settings.setCustomAccents(MainActivity.this, list);
                     overwritten[0] = true;
                     swatch.setBackground(Ui.rect(current, Ui.EDGE, 1, 3, MainActivity.this));
-                    presetVibrate(swatch, 35);
+                    presetVibrate(swatch, 45);
                     Toast.makeText(MainActivity.this, "Custom preset overwritten", Toast.LENGTH_SHORT).show();
                 };
                 deleteTask[0] = () -> {
@@ -637,7 +637,7 @@ public final class MainActivity extends Activity {
                     list.remove(at);
                     Settings.setCustomAccents(MainActivity.this, list);
                     deleted[0] = true;
-                    presetVibrate(swatch, 95);
+                    presetVibrate(swatch, 90);
                     refreshCustom[0].run();
                     Toast.makeText(MainActivity.this, "Custom preset deleted", Toast.LENGTH_SHORT).show();
                 };
@@ -648,7 +648,7 @@ public final class MainActivity extends Activity {
                             overwritten[0] = false;
                             deleted[0] = false;
                             main.postDelayed(overwriteTask[0], 1500);
-                            main.postDelayed(deleteTask[0], 3000);
+                            main.postDelayed(deleteTask[0], 2500);
                             return true;
                         case android.view.MotionEvent.ACTION_UP:
                             main.removeCallbacks(overwriteTask[0]);
@@ -657,7 +657,7 @@ public final class MainActivity extends Activity {
                                 List<Integer> list = Settings.customAccents(MainActivity.this);
                                 int at = customRow.indexOfChild(swatch);
                                 if (at >= 0 && at < list.size()) {
-                                    updateColour.accept(list.get(at));
+                                    updatecolor.accept(list.get(at));
                                     commit.run();
                                     build();
                                 }
@@ -681,7 +681,7 @@ public final class MainActivity extends Activity {
             add.setOnClickListener(v -> {
                 List<Integer> list = Settings.customAccents(this);
                 if (list.size() >= 12) {
-                    Toast.makeText(this, "Maximum 12 custom presets", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Max presets reached!", Toast.LENGTH_SHORT).show();
                     return;
                 }
                 list.add(hslToColor(values[0], values[1], values[2]));
@@ -693,7 +693,8 @@ public final class MainActivity extends Activity {
         };
         c.addView(customRow);
         refreshCustom[0].run();
-        TextView guide = Ui.body(this, "Press + to add current color. Tap to apply it. Hold to overwrite it. Hold longer to delete it.");
+        TextView guide = Ui.body(this, "Press + to add current color. Tap to apply it. Hold for 1.5s to overwrite it. "
+                + "Hold for 3s to delete it. Upto 12 presets.");
         guide.setPadding(0, Ui.dp(this, 10), 0, 0);
         c.addView(guide);
     }
@@ -720,10 +721,10 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private View colourSwatch(int colour, boolean selected) {
+    private View colorSwatch(int color, boolean selected) {
         View swatch = new View(this);
-        swatch.setBackground(Ui.rect(colour, selected ? Ui.TEXT : Ui.EDGE, selected ? 2 : 1, 3, this));
-        swatch.setContentDescription(String.format(java.util.Locale.US, "Colour #%06X", colour & 0xFFFFFF));
+        swatch.setBackground(Ui.rect(color, selected ? Ui.TEXT : Ui.EDGE, selected ? 2 : 1, 3, this));
+        swatch.setContentDescription(String.format(java.util.Locale.US, "Color #%06X", color & 0xFFFFFF));
         return swatch;
     }
 
@@ -745,8 +746,8 @@ public final class MainActivity extends Activity {
         return Color.rgb(Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255));
     }
 
-    private static float[] colorToHsl(int colour) {
-        float r = Color.red(colour) / 255f, g = Color.green(colour) / 255f, b = Color.blue(colour) / 255f;
+    private static float[] colorToHsl(int color) {
+        float r = Color.red(color) / 255f, g = Color.green(color) / 255f, b = Color.blue(color) / 255f;
         float max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
         float delta = max - min, h = 0, l = (max + min) / 2f, s = 0;
         if (delta != 0) {
@@ -763,20 +764,20 @@ public final class MainActivity extends Activity {
         interface Change { void onChange(float value); }
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float value;
-        private int[] colours;
+        private int[] colors;
         private final Change change;
         private final Runnable release;
         private boolean tracking;
-        ColorSlider(android.content.Context context, float value, int[] colours, Change change, Runnable release) {
-            super(context); this.value = value; this.colours = colours; this.change = change; this.release = release;
+        ColorSlider(android.content.Context context, float value, int[] colors, Change change, Runnable release) {
+            super(context); this.value = value; this.colors = colors; this.change = change; this.release = release;
         }
         void setValue(float value) { this.value = Math.max(0, Math.min(1, value)); invalidate(); }
-        void setGradient(int[] colours) { this.colours = colours; invalidate(); }
+        void setGradient(int[] colors) { this.colors = colors; invalidate(); }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             float pad = Ui.dp(getContext(), 2), y = Ui.dp(getContext(), 10), h = Ui.dp(getContext(), 10);
             android.graphics.RectF rect = new android.graphics.RectF(pad, y, getWidth() - pad, y + h);
-            paint.setShader(new android.graphics.LinearGradient(rect.left, 0, rect.right, 0, colours, null, android.graphics.Shader.TileMode.CLAMP));
+            paint.setShader(new android.graphics.LinearGradient(rect.left, 0, rect.right, 0, colors, null, android.graphics.Shader.TileMode.CLAMP));
             canvas.drawRoundRect(rect, h / 2, h / 2, paint); paint.setShader(null);
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(Ui.dp(getContext(), 1)); paint.setColor(0xFFE8E8E8); canvas.drawRoundRect(rect, h / 2, h / 2, paint); paint.setStyle(Paint.Style.FILL);
             // Keep the triangle fully inside the view at both slider endpoints.
@@ -814,7 +815,7 @@ public final class MainActivity extends Activity {
 
     private void keyboardCard() {
         LinearLayout c = section("Keyboard");
-        c.addView(Ui.body(this, "Compact keeps the keyboard beside the strip. Full widens the screen while you type."));
+        c.addView(Ui.body(this, "Compact keeps the keyboard beside the sidebar. Full widens the screen while you type."));
         c.addView(Ui.choices(this, new String[] {"Compact", "Full"}, Conf.KEYBOARD_FULL.equals(conf.keyboard) ? 1 : 0, conf.accent, i -> {
             apply(k -> k.keyboard = i == 1 ? Conf.KEYBOARD_FULL : Conf.KEYBOARD_COMPACT);
         }));
@@ -822,7 +823,7 @@ public final class MainActivity extends Activity {
 
     private void backgroundCard() {
         LinearLayout c = section("Background");
-        c.addView(Ui.body(this, "Black, a picture or a vertical video, cropped to fit the strip. "
+        c.addView(Ui.body(this, "Black, a picture or a vertical video, cropped to fit the sidebar. "
                 + "A video plays once each time the screen turns on. Long-press to remove one."));
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
@@ -839,12 +840,12 @@ public final class MainActivity extends Activity {
 
         File cur = Settings.background(this);
         c.addView(Ui.gap(this, 18));
-        c.addView(Ui.label(this, "Darken"));
+        c.addView(Ui.label(this, "Dimming Amount"));
         c.addView(slider(Settings.backgroundDim(this), 90, v -> {
             Settings.setBackgroundDim(this, v);
             PanelService.refresh(this);
         }, null));
-        c.addView(Ui.label(this, "Part shown"));
+        c.addView(Ui.label(this, "Part Shown"));
         bgPos = slider(Settings.backgroundPosition(this, cur), 100, v -> {
             Settings.setBackgroundPosition(this, Settings.background(this), v);
             if (!Settings.isVideo(Settings.background(this))) PanelService.refresh(this);
@@ -852,7 +853,11 @@ public final class MainActivity extends Activity {
             if (Settings.isVideo(Settings.background(this))) backgroundChanged();
         });
         c.addView(bgPos);
-        Switch loop = Ui.toggle(this, "Loop videos while the screen is on", Settings.videoLoop(this), conf.accent);
+        Switch loop = Ui.toggle(this, "Loop video when screen is on", Settings.videoLoop(this), conf.accent);
+        loop.setTextColor(Ui.FAINT);
+        loop.setTextSize(11);
+        loop.setTypeface(Ui.MONO);
+        loop.setLetterSpacing(0.14f);
         loop.setOnCheckedChangeListener((v, on) -> {
             Settings.setVideoLoop(this, on);
             backgroundChanged();
@@ -1006,12 +1011,20 @@ public final class MainActivity extends Activity {
 
     private void messagesCard() {
         LinearLayout c = section("Messages");
-        Switch flash = Ui.toggle(this, "Flash the strip for new messages", Settings.flashMessages(this), conf.accent);
+        Switch flash = Ui.toggle(this, "Flash sidebar for notifications", Settings.flashMessages(this), conf.accent);
+        flash.setTextColor(Ui.FAINT);
+        flash.setTextSize(11);
+        flash.setTypeface(Ui.MONO);
+        flash.setLetterSpacing(0.14f);
         Switch wake = Ui.toggle(this, "Also when the screen is off", Settings.wakeForMessages(this), conf.accent);
         flash.setOnCheckedChangeListener((v, on) -> {
             Settings.setFlashMessages(this, on);
             wake.setEnabled(on);
         });
+        wake.setTextColor(Ui.FAINT);
+        wake.setTextSize(11);
+        wake.setTypeface(Ui.MONO);
+        wake.setLetterSpacing(0.14f);
         wake.setOnCheckedChangeListener((v, on) -> Settings.setWakeForMessages(this, on));
         wake.setEnabled(Settings.flashMessages(this));
         c.addView(flash);
@@ -1044,27 +1057,27 @@ public final class MainActivity extends Activity {
         if (conf.isConfigured()) {
             LinearLayout grid = Ui.row(this);
             grid.addView(stat("Edge", conf.edge.toUpperCase()), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            grid.addView(stat("Strip", conf.strip + " px"), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            grid.addView(stat("Lines", Math.max(1, conf.band) + " px"), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            grid.addView(stat("Width", conf.strip + "px"), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            grid.addView(stat("Lines", Math.max(1, conf.band) + "px"), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             grid.setPadding(0, 0, 0, Ui.dp(this, 16));
             line.addView(grid);
         }
-        line.addView(Ui.button(this, conf.isConfigured() ? "Calibrate again" : "Calibrate", conf.accent, false,
+        line.addView(Ui.button(this, conf.isConfigured() ? "Recalibrate" : "Calibrate", conf.accent, false,
                 v -> startActivity(new Intent(this, CalibrateActivity.class))));
 
         LinearLayout engine = section("Engine", body);
         engine.addView(Ui.body(this, "Kintline requires root access to move the Android screen and run its engine. "
-                + "If root is not detected, tap Root not Available to request permission; once granted, use Start with Root. "
+                + "If root is not detected, tap 'Get Root Access' to request permission; once granted, tap 'Start'. "
                 + "Kintline can then start the engine automatically after each reboot. "));
 
         LinearLayout safe = section("If something looks wrong", body);
-        safe.addView(Ui.body(this, "Hold the power dots at the end of the strip for a second and the screen goes back to normal. "
+        safe.addView(Ui.body(this, "Hold the power dots at the end of the sidebar for a second and the screen goes back to normal. "
                 + "Kintline also restores the screen by itself if it stops, crashes, or the phone shuts down. "
-                + "If the screen remains narrowed, use Stop the engine button above; the engine's recovery journal restores it."));
+                + "If the screen remains narrowed, use the 'Stop' button; the engine's recovery journal restores it."));
         
         LinearLayout priv = section("Privacy", body);
         priv.addView(Ui.body(this, "Kintline collects nothing. No accounts, analytics, ads or tracking, and no backups to "
-                + "the cloud. Notifications are shown on the strip and kept only in memory. Your pictures and videos "
+                + "the cloud. Notifications are shown on the sidebar and kept only in memory. Your pictures and videos "
                 + "stay in Kintline's own folder on this phone."));
     }
 
@@ -1077,18 +1090,18 @@ public final class MainActivity extends Activity {
         int lamp;
         if (!engineAlive && BootReceiver.screenLeftNarrowed(this)) {
             head = "ENGINE OFF · SCREEN STILL NARROWED";
-            s = "The engine stopped while the strip was on. Start it again with root to restore the screen.";
+            s = "The engine stopped while the sidebar was on. Start it again to restore the screen.";
             lamp = 0xFFFF3B30;
         } else if (!engineAlive) {
             head = "ENGINE OFF";
-            s = "Start it with root. It will start automatically after each restart.";
+            s = "Press the Start button below.";
             lamp = 0xFFFF3B30;
         } else if (!conf.isConfigured()) {
             head = "ENGINE ON · NOT CALIBRATED";
-            s = "Show Kintline where the line is.";
+            s = "Enable Sidebar to calibrate.";
             lamp = 0xFFFFC23D;
         } else if (!conf.enabled) {
-            head = "ENGINE ON · STRIP OFF";
+            head = "ENGINE ON · SIDEBAR OFF";
             s = "The screen is its normal size.";
             lamp = 0xFFFFC23D;
         } else if (g != null && !g.shiftOn) {
@@ -1096,7 +1109,7 @@ public final class MainActivity extends Activity {
             s = "Full-width keyboard is up.";
             lamp = conf.accent;
         } else {
-            head = "ENGINE ON · STRIP ON";
+            head = "ENGINE ON · SIDEBAR ON";
             s = "Everything is running.";
             lamp = conf.accent;
         }
@@ -1129,7 +1142,7 @@ public final class MainActivity extends Activity {
 
     /**
      * Changes one thing in the config and asks the engine to apply it. Always starts from the file,
-     * since the strip's OFF button and the notification can change it while this screen is open.
+     * since the sidebar's OFF button and the notification can change it while this screen is open.
      */
     private void apply(java.util.function.Consumer<Conf> change) {
         if (busy) return;
@@ -1137,7 +1150,7 @@ public final class MainActivity extends Activity {
         int previousAccent = conf.accent;
         change.accept(conf);
         Settings.applyBackground(this, conf);
-        if (previousAccent != conf.accent) recolourAccentViews(root, previousAccent, conf.accent);
+        if (previousAccent != conf.accent) recolorAccentViews(root, previousAccent, conf.accent);
         Settings.save(this, conf);
         PanelService.refresh(this);
         io.execute(() -> {
@@ -1150,7 +1163,7 @@ public final class MainActivity extends Activity {
      * Re-tints the existing settings hierarchy in place. This keeps the current scroll surface
      * attached, avoiding a one-frame jump to the top when the accent is changed.
      */
-    private void recolourAccentViews(View view, int oldAccent, int newAccent) {
+    private void recolorAccentViews(View view, int oldAccent, int newAccent) {
         if (view == null || oldAccent == newAccent) return;
         int oldInk = Ui.ink(oldAccent), newInk = Ui.ink(newAccent);
         if (view instanceof TextView) {
@@ -1172,7 +1185,7 @@ public final class MainActivity extends Activity {
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++)
-                recolourAccentViews(group.getChildAt(i), oldAccent, newAccent);
+                recolorAccentViews(group.getChildAt(i), oldAccent, newAccent);
         }
     }
 

@@ -42,7 +42,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Draws the strip's content and handles its taps. Runs while the engine is up: the engine starts
+ * Draws the sidebar's content and handles its taps. Runs while the engine is up: the engine starts
  * it, and it stops itself a little while after the engine goes away.
  */
 public final class PanelService extends Service implements EngineLink.Listener, NotifListener.Watcher, MediaWatch.Sink {
@@ -63,7 +63,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     private EngineLink.Geometry geo;
     private Bitmap bitmap, aodBitmap;
     private byte[] pixels;
-    /** What the last dim Always On Display strip showed; a new one goes out only when this changes. */
+    /** What the last dim Always On Display sidebar showed; a new one goes out only when this changes. */
     private String aodSent;
     private boolean renderQueued;
     private String downHit;
@@ -80,7 +80,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     private boolean cachedLauncherIconMode;
     private long flashStart = -1, pendingFlashAt, lastWake;
 
-    /** The Customize page, while it is open: the strip is in edit mode and tells it what was tapped. */
+    /** The Customize page, while it is open: the sidebar is in edit mode and tells it what was tapped. */
     interface EditListener {
         void onBlockSelected(int index, String id);
 
@@ -144,7 +144,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
             cr.registerContentObserver(u, false, tileObserver);
         }
         // Heat guard: when Android says the phone is getting warm, stop the video and the message
-        // rotation until it cools down. The strip itself is mostly black, which costs nothing on OLED.
+        // rotation until it cools down. The sidebar itself is mostly black, which costs nothing on OLED.
         PowerManager pm = getSystemService(PowerManager.class);
         thermal = status -> {
             boolean h = status >= PowerManager.THERMAL_STATUS_MODERATE;
@@ -235,7 +235,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
         }).start();
     }
 
-    /** Puts the strip in edit mode (or takes it out, with null). */
+    /** Puts the sidebar in edit mode (or takes it out, with null). */
     static void edit(EditListener l) {
         editor = l;
         PanelService s = instance;
@@ -324,7 +324,6 @@ public final class PanelService extends Service implements EngineLink.Listener, 
             Bitmap b = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             android.graphics.Canvas cv = new android.graphics.Canvas(b);
             if (launcherIcons) {
-                // Preserve the launcher artwork exactly, including its original colours and opacity.
                 a.launcher = true;
                 d.setBounds(0, 0, size, size);
                 d.draw(cv);
@@ -463,7 +462,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     private void startInForeground() {
         NotificationManager nm = getSystemService(NotificationManager.class);
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Kintline status", NotificationManager.IMPORTANCE_MIN);
-        ch.setDescription("Shown while Kintline is drawing the strip");
+        ch.setDescription("Shown while Kintline is drawing the sidebar");
         ch.setShowBadge(false);
         nm.createNotificationChannel(ch);
         Notification n = buildNotification();
@@ -481,7 +480,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
         boolean on = conf != null && conf.enabled;
         // Android 13+ shows this only if notifications are allowed, and Kintline never asks for that,
         // so normally nobody sees it. It exists because a foreground service must have one.
-        String text = !connected ? "Waiting for the engine" : on ? "Strip is on" : "Strip is off";
+        String text = !connected ? "Waiting for the engine" : on ? "Sidebar is on" : "Sidebar is off";
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(com.poelys.kintline.R.drawable.ic_stat)
                 .setContentTitle("Kintline")
@@ -523,7 +522,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
 
     @Override
     public void onGeometry(EngineLink.Geometry g) {
-        if (g.aod && (geo == null || !geo.aod)) aodSent = null; // the engine wants a fresh dim strip
+        if (g.aod && (geo == null || !geo.aod)) aodSent = null; // the engine wants a fresh dim sidebar
         boolean wokeUp = g.screenOn && !lastScreenOn;
         lastScreenOn = g.screenOn;
         geo = g;
@@ -589,9 +588,9 @@ public final class PanelService extends Service implements EngineLink.Listener, 
         });
     }
 
-    // ---------------------------------------------------------------- editing on the strip
+    // ---------------------------------------------------------------- editing on the sidebar
 
-    /** Tap a block to choose it; drag a block to move it, off the strip to remove it; drag an item to reorder it. */
+    /** Tap a block to choose it; drag a block to move it, off the sidebar to remove it; drag an item to reorder it. */
     private void editTouch(int action, float x, float y) {
         EngineLink.Geometry g = geo;
         if (g == null) return;
@@ -947,7 +946,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
-            // Rotate the message shown on the strip, unless the user picked one.
+            // Rotate the message shown on the sidebar, unless the user picked one.
             if (!hot && selectedNotif == null && renderer.notifications.size() > 1 && geo != null && geo.screenOn && geo.shiftOn) {
                 renderer.tickerIndex++;
                 requestRender();

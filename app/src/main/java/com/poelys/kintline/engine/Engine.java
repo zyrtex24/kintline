@@ -27,20 +27,20 @@ import com.poelys.kintline.shared.Conf;
 import com.poelys.kintline.shared.Proto;
 
 /**
- * Moves the whole OS off the dead strip and puts a panel there.
+ * Moves the whole OS off the dead sidebar and puts a panel there.
  *
  * How the shift works with root:
  *  1. "wm size" makes the logical display as large as the healthy area, so every app, the
  *     status bar, the keyboard and the lock screen lay out at a 1:1 scale.
  *  2. The display projection (which part of the panel the OS is drawn on) is set directly in
- *     SurfaceFlinger, so that area lands next to the strip instead of in the center. The input
+ *     SurfaceFlinger, so that area lands next to the sidebar instead of in the center. The input
  *     dispatcher takes its transform from SurfaceFlinger, so touches keep lining up.
- *  3. The layer-stack rect is widened over the strip so the engine's own panel layer shows there.
+ *  3. The layer-stack rect is widened over the sidebar so the engine's own panel layer shows there.
  *
  * The system's touch filter still assumes centered content and ignores new touches that begin
  * outside it. The engine sees those in the raw touch stream and replays them (dead-zone fill).
  *
- * Safety: the engine owns an OFF button at the far end of the strip (hold to turn off) that works
+ * Safety: the engine owns an OFF button at the far end of the sidebar (hold to turn off) that works
  * even when the app is gone; a crash or SIGTERM restores the normal screen; nothing is written
  * to system partitions, so a reboot always gets the phone back.
  */
@@ -68,7 +68,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
     private boolean animating;
     private boolean screenOn = true;
     private boolean dozing; // the screen shows the Always On Display
-    private Bitmap aodFrame; // the app's dim strip for it
+    private Bitmap aodFrame; // the app's dim sidebar for it
     private long dozeSince; // when the Always On Display came on (uptime ms)
     private long holdStart; // OFF button press time, 0 when not held
     private ScheduledFuture<?> holdTicker;
@@ -98,7 +98,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
         else Log.w("no touchscreen found; panel taps and dead-zone fill are off");
         if (!new ImeWatcher(this).start()) Log.w("keyboard mode switching is off");
 
-        Log.i("engine up, " + Sys.display() + ", strip=" + conf.strip + " band=" + conf.band + " @" + conf.ref
+        Log.i("engine up, " + Sys.display() + ", sidebar=" + conf.strip + " band=" + conf.band + " @" + conf.ref
                 + " " + conf.edge + " enabled=" + conf.enabled);
         if (conf.enabled && conf.isConfigured()) runAnim(this::enable);
         else Log.i("waiting for the app (not calibrated, or switched off)");
@@ -137,12 +137,12 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
                     }
                     screenOn = on;
                     dozing = doze;
-                    if (on) drawPanel(); // the layer may still hold the dim strip
+                    if (on) drawPanel(); // the layer may still hold the dim sidebar
                     showPanel(panelUp() && !stretched);
                     if (video != null) {
                         if (on && !hot) video.play();
                         else video.park();
-                        video.setVisible(on); // nothing under the dim strip
+                        video.setVisible(on); // nothing under the dim sidebar
                     }
                     sendGeometry();
                 }
@@ -182,7 +182,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
     /**
      * Off -> on. Changing the OS size makes Android blank the screen while every app re-lays
      * itself out, so the change happens under a screenshot (like Android's rotation animation):
-     * the picture squeezes beside the strip as the panel slides in, then cross-fades into the
+     * the picture squeezes beside the sidebar as the panel slides in, then cross-fades into the
      * real, re-laid-out UI.
      */
     private void enable() {
@@ -256,7 +256,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
         if (imeVisible && Conf.KEYBOARD_FULL.equals(conf.keyboard)) setStretched(true);
     }
 
-    /** On -> off: the reverse. The OS picture spreads back over the strip as the panel slides out. */
+    /** On -> off: the reverse. The OS picture spreads back over the sidebar as the panel slides out. */
     private void disable() {
         Geometry g;
         boolean wasStretched;
@@ -426,7 +426,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
         placePanel(t, 0f);
         t.apply();
         sendGeometry();
-        // The back-gesture gap moves with the strip (right edge upright, left edge upside down,
+        // The back-gesture gap moves with the sidebar (right edge upright, left edge upside down,
         // none sideways): put the user's setting back, then widen whichever side needs it now.
         runAnim(() -> { // slow (reads SystemUI's dump): off the display thread
             boolean on;
@@ -455,7 +455,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
         cur = p;
     }
 
-    /** Demo recording of the panel, strip included (see {@link Recorder}). */
+    /** Demo recording of the panel, sidebar included (see {@link Recorder}). */
     private void startRecording(String secs) {
         synchronized (lock) {
             Recorder old = recorder;
@@ -478,7 +478,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
 
     private long lastAppKick = -60_000;
 
-    /** Starts the app's panel service if nobody is connected (it draws the strip's content). */
+    /** Starts the app's panel service if nobody is connected (it draws the sidebar's content). */
     private void kickApp() {
         long now = SystemClock.uptimeMillis();
         if (link.connected() || now - lastAppKick < 60_000) return;
@@ -617,7 +617,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
 
     /**
      * Stops a video on a thread of its own: stopping a decoder can take a few hundred ms, too long to
-     * hold the lock (the screen-state checks and the dim strip wait on it). With a successor, first
+     * hold the lock (the screen-state checks and the dim sidebar wait on it). With a successor, first
      * waits (at most 1 s) for that one to be on screen.
      */
     private static void retire(VideoBg old, VideoBg next) {
@@ -629,7 +629,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
         t.start();
     }
 
-    /** The strip minus the line band, panel-local: where the picture or video goes. */
+    /** The sidebar minus the line band, panel-local: where the picture or video goes. */
     private Rect videoRect() {
         Rect r = new Rect(0, 0, geo.panel.width(), geo.panel.height());
         switch (geo.uiSide) {
@@ -659,7 +659,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
 
     /**
      * Whether the panel should show: the screen is on, or it shows the Always On Display and the
-     * app has sent the dim strip for it. Caller holds the lock.
+     * app has sent the dim sidebar for it. Caller holds the lock.
      */
     private boolean panelUp() {
         return screenOn || (dozing && conf.aod && aodFrame != null);
@@ -672,12 +672,12 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
         t.apply();
     }
 
-    /** Side of the square at the far end of the strip that the OFF button owns. */
+    /** Side of the square at the far end of the sidebar that the OFF button owns. */
     private int offZone() {
         return geo == null ? 0 : Math.min(geo.panel.width(), geo.panel.height());
     }
 
-    /** OFF button square, panel-local: bottom end of a vertical strip, right end of a horizontal one. */
+    /** OFF button square, panel-local: bottom end of a vertical sidebar, right end of a horizontal one. */
     private RectF offRect(int w, int h) {
         int z = Math.min(w, h);
         return h >= w ? new RectF(0, h - z, w, h) : new RectF(w - z, 0, w, h);
@@ -685,7 +685,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
 
     private void drawPanel() {
         if (layer == null || geo == null) return;
-        Bitmap src = screenOn ? frame : aodFrame; // screen off: only ever the dim strip
+        Bitmap src = screenOn ? frame : aodFrame; // screen off: only ever the dim sidebar
         if (!screenOn && src == null) return;
         Canvas c;
         try {
@@ -713,7 +713,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
         else c.drawColor(0x8C000000); // let the video show, darkened
     }
 
-    /** Power symbol as a 7x7 dot matrix, like the strip's clock. */
+    /** Power symbol as a 7x7 dot matrix, like the sidebar's clock. */
     private static final String[] POWER = {
             "...#...",
             ".#.#.#.",
@@ -726,7 +726,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
 
     /**
      * The OFF button: a small, faint dot-matrix power symbol that stays out of the way. While it is
-     * held, its dots light up from the bottom in the accent colour; when all are lit, the strip turns off.
+     * held, its dots light up from the bottom in the accent color; when all are lit, the sidebar turns off.
      */
     private void drawOffButton(Canvas c, int w, int h) {
         RectF z = offRect(w, h);
@@ -977,7 +977,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
             state = Sys.display().state;
         } catch (RuntimeException ignored) {
         }
-        Log.i("dim strip up, " + (SystemClock.uptimeMillis() - dozeSince) + " ms into Always On Display, display "
+        Log.i("dim sidebar up, " + (SystemClock.uptimeMillis() - dozeSince) + " ms into Always On Display, display "
                 + (state == Sys.STATE_DOZE ? "drawing" : state == Sys.STATE_DOZE_SUSPEND ? "frozen (shows at its next refresh)" : "state " + state));
     }
 
@@ -1063,7 +1063,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
     }
 
     /**
-     * Quick-settings toggles for the strip's Quick settings theme. Only this fixed list of commands
+     * Quick-settings toggles for the sidebar's Quick settings theme. Only this fixed list of commands
      * can run; the tile name picks one, nothing from the message reaches a shell.
      */
     private static void quickSetting(String s) {

@@ -70,7 +70,7 @@ public final class Settings {
         return c.getSharedPreferences("panel", Context.MODE_PRIVATE);
     }
 
-    // Whether the Apps widget should display full-colour launcher artwork or monochrome glyphs.
+    // Whether the Apps widget should display full-color launcher artwork or monochrome glyphs.
     public static boolean useLauncherAppIcons(Context c) {
         return prefs(c).getBoolean("use_launcher_app_icons", false);
     }
@@ -82,20 +82,20 @@ public final class Settings {
     /** User-defined accent swatches, stored as comma-separated six-digit RGB values. */
     public static List<Integer> customAccents(Context c) {
         String raw = prefs(c).getString("custom_accents", "");
-        List<Integer> colours = new ArrayList<>();
+        List<Integer> colors = new ArrayList<>();
         for (String item : raw.split(",")) {
             try {
-                if (!item.trim().isEmpty()) colours.add(0xFF000000 | (Integer.parseInt(item.trim(), 16) & 0xFFFFFF));
+                if (!item.trim().isEmpty()) colors.add(0xFF000000 | (Integer.parseInt(item.trim(), 16) & 0xFFFFFF));
             } catch (NumberFormatException ignored) { }
         }
-        return colours;
+        return colors;
     }
 
-    public static void setCustomAccents(Context c, List<Integer> colours) {
+    public static void setCustomAccents(Context c, List<Integer> colors) {
         StringBuilder raw = new StringBuilder();
-        for (int colour : colours) {
+        for (int color : colors) {
             if (raw.length() > 0) raw.append(',');
-            raw.append(String.format(java.util.Locale.US, "%06X", colour & 0xFFFFFF));
+            raw.append(String.format(java.util.Locale.US, "%06X", color & 0xFFFFFF));
         }
         prefs(c).edit().putString("custom_accents", raw.toString()).apply();
     }
@@ -138,14 +138,14 @@ public final class Settings {
     public static float notificationAdjustmentDp(Context c) { return sizeAdjustmentDp(c, "notification"); }
     public static float playerTextAdjustmentDp(Context c) { return sizeAdjustmentDp(c, "player_text"); }
 
-    /** Whether the strip shows messages (the Messages block is on it). */
+    /** Whether the sidebar shows messages (the Messages block is on it). */
     public static boolean showNotifications(Context c) {
         return blocks(c).contains("notifications");
     }
 
-    // ---------------------------------------------------------------- strip themes
+    // ---------------------------------------------------------------- sidebar themes
 
-    /** What the strip is: clock and buttons, a music player, app shortcuts, or quick settings. */
+    /** What the sidebar is: clock and buttons, a music player, app shortcuts, or quick settings. */
     public static final String LAYOUT_CLASSIC = "classic", LAYOUT_PLAYER = "player", LAYOUT_APPS = "apps", LAYOUT_QUICK = "quick";
     public static final String[] LAYOUTS = {LAYOUT_CLASSIC, LAYOUT_PLAYER, LAYOUT_APPS, LAYOUT_QUICK};
 
@@ -154,7 +154,7 @@ public final class Settings {
         return Arrays.asList(LAYOUTS).contains(l) || l.equals(LAYOUT_CUSTOM) ? l : LAYOUT_CLASSIC;
     }
 
-    /** The blocks a strip can be built from. */
+    /** The blocks a sidebar can be built from. */
     public static final String[] ALL_BLOCKS = {"clock", "date", "battery", "notifications", "player", "apps", "tiles", "buttons", "separator", "space"};
     public static final String LAYOUT_CUSTOM = "custom";
 
@@ -184,7 +184,7 @@ public final class Settings {
         }
     }
 
-    /** The strip's blocks, top to bottom (or left to right). */
+    /** The sidebar's blocks, top to bottom (or left to right). */
     public static List<String> blocks(Context c) {
         String s = prefs(c).getString("blocks", null);
         if (s == null) s = preset(layout(c));
@@ -229,7 +229,7 @@ public final class Settings {
 
     public static final int MAX_APPS = 10;
 
-    /** Apps on the Apps strip, in order. Until the user picks, the phone's own dialer, messages, camera and browser. */
+    /** Apps on the Apps sidebar, in order. Until the user picks, the phone's own dialer, messages, camera and browser. */
     public static List<String> apps(Context c) {
         String s = prefs(c).getString("apps", null);
         if (s == null) return defaultApps(c);
@@ -265,7 +265,7 @@ public final class Settings {
         return out;
     }
 
-    /** Flash the strip when a message comes in. */
+    /** Flash the sidebar when a message comes in. */
     public static boolean flashMessages(Context c) {
         return prefs(c).getBoolean("flash", true);
     }
@@ -287,7 +287,7 @@ public final class Settings {
         return android.text.format.DateFormat.is24HourFormat(c);
     }
 
-    // ---------------------------------------------------------------- strip background images
+    // ---------------------------------------------------------------- sidebar background images
 
     /**
      * Imported pictures and videos. They live in the app's own external folder, which other apps
@@ -411,7 +411,7 @@ public final class Settings {
         prefs(c).edit().putInt("bgdim", Math.max(0, Math.min(90, pct))).apply();
     }
 
-    /** Which part of the image the strip shows, 0-100 % across the image (50 = centre). */
+    /** Which part of the image the sidebar shows, 0-100 % across the image (50 = centre). */
     public static int backgroundPosition(Context c, File f) {
         return f == null ? 50 : prefs(c).getInt("bgpos_" + f.getName(), 50);
     }

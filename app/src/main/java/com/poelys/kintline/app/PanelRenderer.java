@@ -32,9 +32,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Draws the strip as a stack of blocks the user arranges: clock, date, battery, messages, a music
- * player, app shortcuts, quick settings, buttons and empty space. Mostly black; the accent colour
- * marks what is on. Stacks top to bottom on a vertical strip and left to right on a horizontal one.
+ * Draws the sidebar as a stack of blocks the user arranges: clock, date, battery, messages, a music
+ * player, app shortcuts, quick settings, buttons and empty space. Mostly black; the accent color
+ * marks what is on. Stacks top to bottom on a vertical sidebar and left to right on a horizontal one.
  */
 final class PanelRenderer {
     /** A tappable area. */
@@ -66,7 +66,7 @@ final class PanelRenderer {
     private final Resources resources;
     private final Typeface widgetTypeface;
 
-    // Widget geometry is calibrated to a 100px strip and stays fixed as the strip changes width.
+    // Widget geometry is calibrated to a 100px sidebar and stays fixed as the sidebar changes width.
     private static final float BASE_BAR = 100f;
     private static final float BASE_ICON = BASE_BAR * 0.4f;
     private static final float BASE_CELL = BASE_ICON / 0.6f;
@@ -97,9 +97,9 @@ final class PanelRenderer {
     boolean torchOn;
     int tickerIndex;
     String pressed; // hit id under the finger
-    /** 0..1 while the strip flashes for a new message. */
+    /** 0..1 while the sidebar flashes for a new message. */
     float flash;
-    /** Optional strip background (already scaled/cropped to the panel by {@link #setBackground}). */
+    /** Optional sidebar background (already scaled/cropped to the panel by {@link #setBackground}). */
     private Bitmap bgSource, bgScaled;
     private int bgDim = 45, bgPos = 50;
     private String bgKey = "";
@@ -111,11 +111,11 @@ final class PanelRenderer {
 
     final List<Hit> hits = new ArrayList<>();
 
-    // Edit mode: the strip is being arranged from the Customize page, right on the edge.
+    // Edit mode: the sidebar is being arranged from the Customize page, right on the edge.
     boolean editing;
     int selected = -1;     // block index the user tapped
     int dragBlock = -1;    // block being dragged
-    boolean dragOut;       // dragged off the strip: let go to remove it
+    boolean dragOut;       // dragged off the sidebar: let go to remove it
     String dragKind;       // list block whose item is being dragged ("apps", "tiles", "buttons")
     int dragItem = -1;
     /** Where each block and each list item landed in the last frame. */
@@ -138,7 +138,7 @@ final class PanelRenderer {
         blockRects.clear();
         itemKeys.clear();
         itemRects.clear();
-        // Content area: the strip minus the line band (UI side) and the engine's OFF square.
+        // Content area: the sidebar minus the line band (UI side) and the engine's OFF square.
         RectF a = new RectF(0, 0, g.w, g.h);
         float band = g.band + Math.max(4, g.band * 0.5f);
         RectF img = new RectF(a); // the image stops where the line band starts
@@ -191,7 +191,7 @@ final class PanelRenderer {
 
     // ---------------------------------------------------------------- Always On Display
 
-    /** Small moves for the dim strip, one every few minutes, so nothing stays lit on the same pixels. */
+    /** Small moves for the dim sidebar, one every few minutes, so nothing stays lit on the same pixels. */
     private static final int[][] AOD_SHIFTS = {{0, 0}, {1, 1}, {-1, 2}, {0, 3}, {1, -1}, {-1, -2}, {0, -3}, {-1, 1}};
     private static final int AOD_ICONS = 4;
 
@@ -199,7 +199,7 @@ final class PanelRenderer {
         return (int) ((System.currentTimeMillis() / 300_000L) % AOD_SHIFTS.length);
     }
 
-    /** What the dim strip shows, as a string: it is redrawn and sent only when this changes. */
+    /** What the dim sidebar shows, as a string: it is redrawn and sent only when this changes. */
     String aodKey(EngineLink.Geometry g) {
         StringBuilder k = new StringBuilder();
         k.append(g.w).append('x').append(g.h).append('/').append(g.uiSide).append('/').append(g.band)
@@ -211,11 +211,11 @@ final class PanelRenderer {
     }
 
     /**
-     * The strip on the Always On Display: black, dim, nothing to tap. Only what stays right while the
+     * The sidebar on the Always On Display: black, dim, nothing to tap. Only what stays right while the
      * screen sits frozen between refreshes: the date, the battery and which apps have messages
      * (icons only, never the text: anyone can see a locked phone). The phone's own clock keeps the
-     * time; the strip couldn't without waking the phone every minute. Shows only what the user put
-     * on their strip.
+     * time; the sidebar couldn't without waking the phone every minute. Shows only what the user put
+     * on their sidebar.
      */
     Bitmap renderAod(EngineLink.Geometry g, Bitmap reuse) {
         Bitmap b = reuse != null && reuse.getWidth() == g.w && reuse.getHeight() == g.h
@@ -349,7 +349,7 @@ final class PanelRenderer {
         if (!videoUnder) bgPos = posPct;
     }
 
-    /** The screen's rotation: pictures turn with it, so they stay put on the physical strip. */
+    /** The screen's rotation: pictures turn with it, so they stay put on the physical sidebar. */
     private int bgRotation;
 
     private void dropScaled() {
@@ -359,7 +359,7 @@ final class PanelRenderer {
 
     /**
      * Centre-crops the image into `r` (shifted by the position setting) and darkens it. The crop is made
-     * for the strip as it sits on the panel, then turned with the screen.
+     * for the sidebar as it sits on the panel, then turned with the screen.
      */
     private void drawBackground(Canvas c, RectF r) {
         if (bgSource == null || r.width() < 1 || r.height() < 1) return;
@@ -393,7 +393,7 @@ final class PanelRenderer {
         return new Rect(Math.round(sx), Math.round(sy), Math.round(sx + cw), Math.round(sy + ch));
     }
 
-    /** A new message: a wash of the accent colour, strongest at the line and fading across the strip. */
+    /** A new message: a wash of the accent color, strongest at the line and fading across the sidebar. */
     private void drawFlash(Canvas c, RectF r, int uiSide) {
         int rgb = accent & 0x00FFFFFF;
         int near = rgb | (Math.round(230 * flash) << 24), far = rgb | (Math.round(60 * flash) << 24);
@@ -431,7 +431,7 @@ final class PanelRenderer {
     }
 
     /**
-     * Stacks fixed-size widgets along the strip. Lists keep their calibrated cell size and omit items
+     * Stacks fixed-size widgets along the sidebar. Lists keep their calibrated cell size and omit items
      * that do not fit; messages, the player and spaces share the remaining length.
      */
     private void layout(Canvas c, RectF a, boolean v) {
@@ -502,7 +502,7 @@ final class PanelRenderer {
 
     private int currentBlock;
 
-    /** While editing: a hairline round every block, the chosen one in the accent colour (red when it will be removed). */
+    /** While editing: a hairline round every block, the chosen one in the accent color (red when it will be removed). */
     private void editFrame(Canvas c, String id, int i, RectF r, boolean v, float s) {
         boolean hot = i == selected || i == dragBlock;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -547,7 +547,7 @@ final class PanelRenderer {
         return null;
     }
 
-    /** Where the dragged block goes for a finger at `pos` along the strip. */
+    /** Where the dragged block goes for a finger at `pos` along the sidebar. */
     int blockSlot(float pos, int dragged) {
         int slot = 0;
         for (int i = 0; i < blockRects.size(); i++) {
@@ -570,7 +570,7 @@ final class PanelRenderer {
         return slot;
     }
 
-    /** Length of a block along the strip. */
+    /** Length of a block along the sidebar. */
     private float measure(String id, float s, boolean v) {
         if (editing && (id.equals("space") || id.equals("notifications"))) return s * 0.7f; // something to grab
         switch (id) {
@@ -681,7 +681,7 @@ final class PanelRenderer {
         }
     }
 
-    /** Notification icons, then the latest message running along the strip. */
+    /** Notification icons, then the latest message running along the sidebar. */
     private void messages(Canvas c, RectF r, boolean v) {
         if (notifications.isEmpty()) return;
         float s = BASE_BAR;
@@ -693,7 +693,7 @@ final class PanelRenderer {
         for (int i = 0; i < Math.min(max, notifications.size()); i++) {
             NotifListener.Item n = notifications.get(i);
             RectF ir = v ? new RectF(r.left, pos, r.right, pos + ic) : new RectF(pos, r.top, pos + ic, r.bottom);
-            icon(c, n, ir, Math.max(1f, (BASE_ICON + appIconAdjustment) * 0.92f), "notif:" + n.key);
+            icon(c, n, ir, Math.max(1f, (BASE_ICON + appIconAdjustment) * 0.84f), "notif:" + n.key);
             pos += ic;
         }
         int extra = notifications.size() - max;
@@ -905,7 +905,7 @@ final class PanelRenderer {
         return notifications.get(Math.floorMod(tickerIndex, Math.min(notifications.size(), 5)));
     }
 
-    /** Two lines of text across the strip, each running bottom-to-top. */
+    /** Two lines of text across the sidebar, each running bottom-to-top. */
     private void verticalText(Canvas c, RectF r, String first, String second, String hitId,
                               float firstScale, float secondScale) {
         boolean down = hitId.equals(pressed);

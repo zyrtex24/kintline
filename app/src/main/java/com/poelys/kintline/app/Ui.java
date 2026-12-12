@@ -27,8 +27,8 @@ import android.widget.TextView;
 
 /**
  * The look: an instrument panel. Pure black, hairline rules instead of cards, numbered mono
- * labels, square corners, and one colour, the line's own green. Black in dark mode, paper in light
- * mode (the strip itself is always black).
+ * labels, square corners, and one color, the line's own green. Black in dark mode, paper in light
+ * mode (the sidebar itself is always black).
  */
 final class Ui {
     private Ui() {}
@@ -40,7 +40,7 @@ final class Ui {
         palette(false);
     }
 
-    /** Picks the palette for the phone's dark or light mode and colours the system bars to match. */
+    /** Picks the palette for the phone's dark or light mode and colors the system bars to match. */
     static void apply(Activity a) {
         loadFont(a);
         int night = a.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;

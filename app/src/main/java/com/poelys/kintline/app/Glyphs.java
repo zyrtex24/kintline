@@ -17,24 +17,24 @@ final class Glyphs {
         switch (id) {
             case "back": return "Back";
             case "home": return "Home";
-            case "recents": return "Recent apps";
+            case "recents": return "Recent Apps";
             case "notifications": return "Notifications";
-            case "quicksettings": return "Quick settings";
+            case "quicksettings": return "Quick Settings";
             case "screenshot": return "Screenshot";
             case "torch": return "Flashlight";
-            case "playpause": return "Play / pause";
-            case "volup": return "Volume up";
-            case "voldown": return "Volume down";
-            case "lock": return "Lock screen";
+            case "playpause": return "Play / Pause";
+            case "volup": return "Volume Up";
+            case "voldown": return "Volume Down";
+            case "lock": return "Lock Screen";
             case "wifi": return "Wi-Fi";
             case "bluetooth": return "Bluetooth";
-            case "data": return "Mobile data";
-            case "airplane": return "Airplane mode";
+            case "data": return "Mobile Data";
+            case "airplane": return "Airplane Mode";
             case "location": return "Location";
-            case "dnd": return "Do not disturb";
-            case "rotate": return "Auto-rotate";
-            case "saver": return "Power saving";
-            case "autobright": return "Auto brightness";
+            case "dnd": return "Do Not Disturb";
+            case "rotate": return "Auto-Rotate";
+            case "saver": return "Power Saving";
+            case "autobright": return "Auto Brightness";
             default: return id;
         }
     }
