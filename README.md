@@ -33,9 +33,11 @@ Package: `com.poelys.kintline` · Android 11 (API 30) or newer · Licence: Apach
 
 ### 1. Install
 
-Install the APK (or the Play Store build) and open **Kintline**.
+Install the APK from Actions (login to github first) and open **Kintline**.
 
 ### 2. Start the engine
+
+**NEEDS ROOT BECAUSE OF THE SWITCH TO UNIX DOMAIN SOCKET**
 
 Android lets only a computer (USB debugging) or root move the whole screen. So Kintline has a
 small **engine** that you start once **after every restart** of the phone:
@@ -76,16 +78,17 @@ Tap **Calibrate**. The screen goes back to its normal size and shows two markers
 Everything between the screen edge and the orange marker becomes the strip, and the OS starts on
 the very next pixel.
 
-### 4. Make it yours (optional)
+### 4. Make it yours (optional, recommended)
 
-- **Notifications and messages:** turn it on and allow notification access. App icons and the
-  latest message appear on the strip. Tap an icon to show its message; tap the message to open the app.
+- **Notifications and messages:** Turn it on and allow notification access. App icons and the latest message appear on the strip. Tap an icon to show its message; tap the message to open the app, opens the notification page if possible, fallback to app home page if not.
 - **Buttons:** Back, Home, Recent apps, Notifications, Quick settings, Screenshot, Flashlight,
   Play/pause, Volume, Lock screen.
-- **Background:** pictures or vertical videos, cropped to the strip. *Darken* keeps text readable,
+- **Media Controls:** Control music playback without opening notification panel or the player app.
+- **Background:** Pictures or vertical videos, cropped to the strip. *Darken* keeps text readable,
   and *Part shown* picks which slice of the picture or video you see.
 - **Keyboard:** Compact or Full.
-- **Clock colour:** six colours. Green matches most lines.
+- **Colors:** Six built-in presets, HEX color code & HSL sliders for custom colors, and 12 custom preset slots to save your custom colors. Green matches most lines.
+- *And more...*
 
 ---
 
@@ -142,9 +145,7 @@ Kintline collects **nothing**: no accounts, analytics, crash reporting, ads or t
 cloud backup (backup is turned off). Notifications are shown on the strip and held in memory only.
 Pictures and videos are copied into Kintline's own folder on the phone.
 
-~~The app has the `INTERNET` permission because Android requires it for *any* socket. Kintline uses
-it for one thing only: talking to its own engine at `127.0.0.1`, inside the phone.~~
-The app no longer needs `INTERNET` permission, as it is using Local Unix Socket Domain. The issue of live internet speed meters reading constant high speed is also resolved with this.
+The app no longer needs `INTERNET` permission, as it is using Local Unix Socket Domain. The issue of live internet speed meters reading constant high speed is also resolved with this, BUT it only works with root now because of this very change.
 See
 [PRIVACY.md](PRIVACY.md).
 
@@ -167,7 +168,7 @@ user. So Kintline is split in two:
   - writes an undo file before each change, which the guardian script runs when the engine exits.
 - **The app** (`app/src/main/java/com/poelys/kintline/app`) is a normal app. It handles settings,
   calibration and drawing the strip's content (clock, notifications, buttons). It sends the
-  picture to the engine over `127.0.0.1` with a random per-install token.
+  picture to the engine using unix socket.
 
 `shared/` holds the config file format and the small wire protocol both sides use.
 
