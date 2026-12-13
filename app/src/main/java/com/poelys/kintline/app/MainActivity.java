@@ -34,7 +34,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -60,7 +59,7 @@ public final class MainActivity extends Activity {
 
     private LinearLayout content;
     private TextView status;
-    private Switch enabledSwitch;
+    private Ui.CustomSwitch enabledSwitch;
     private LinearLayout bgThumbs;
     private SeekBar bgPos;
     private TextView notifAccess;
@@ -262,12 +261,19 @@ public final class MainActivity extends Activity {
         enabledSwitch.setTextSize(14);
         enabledSwitch.setOnCheckedChangeListener((v, on) -> {
             if (busy) return;
+
             if (on && !conf.isConfigured()) {
+                busy = true;
                 v.setChecked(false);
+                busy = false;
+
+                applyAndBuild(k -> k.enabled = false);
+
                 startActivity(new Intent(this, CalibrateActivity.class));
                 return;
             }
-            apply(k -> k.enabled = on);
+
+            applyAndBuild(k -> k.enabled = on);
         });
         c.addView(enabledSwitch);
         c.addView(status);
@@ -356,13 +362,15 @@ public final class MainActivity extends Activity {
         c.addView(list);
         c.addView(Ui.button(this, "Customize Widgets", conf.accent, true, v -> startActivity(new Intent(this, CustomizeActivity.class))));
         c.addView(Ui.gap(this, 14));
-        Switch aod = Ui.toggle(this, "Dim sidebar on AOD", conf.aod, conf.accent);
+        Ui.CustomSwitch aod = Ui.toggle(this, "Dim sidebar on AOD", conf.aod, conf.accent);
         aod.setLetterSpacing(0.14f);
-        aod.setOnCheckedChangeListener((v, on) -> apply(k -> k.aod = on));
+        aod.setOnCheckedChangeListener((v, on) ->
+                applyAndBuild(k -> k.aod = on));
         c.addView(aod);
         TextView note = Ui.body(this, "When your phone's Always On Display is on: the date, battery and message icons, dimmed on black. "
                 + "No pictures, video or buttons, and no message text. It changes only when something on it does.");
         note.setTextSize(12);
+        note.setTextColor(Ui.FAINT);
         c.addView(note);
     }
 
@@ -380,11 +388,12 @@ public final class MainActivity extends Activity {
         iconHeading.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 4));
         c.addView(iconHeading);
 
-        Switch launcherIcons = Ui.toggle(this, "Colored App Icons", Settings.useLauncherAppIcons(this), conf.accent);
+        Ui.CustomSwitch launcherIcons = Ui.toggle(this, "Colored App Icons", Settings.useLauncherAppIcons(this), conf.accent);
         launcherIcons.setLetterSpacing(0.14f);
         launcherIcons.setOnCheckedChangeListener((view, enabled) -> {
             Settings.setUseLauncherAppIcons(this, enabled);
             PanelService.refresh(this);
+            build();
         });
         c.addView(launcherIcons);
         addSizeAdjustment(c, "App Icons", "app_icons");
@@ -884,11 +893,12 @@ public final class MainActivity extends Activity {
             if (Settings.isVideo(Settings.background(this))) backgroundChanged();
         });
         c.addView(bgPos);
-        Switch loop = Ui.toggle(this, "Loop video when screen is on", Settings.videoLoop(this), conf.accent);
+        Ui.CustomSwitch loop = Ui.toggle(this, "Loop video when screen is on", Settings.videoLoop(this), conf.accent);
         loop.setLetterSpacing(0.14f);
         loop.setOnCheckedChangeListener((v, on) -> {
             Settings.setVideoLoop(this, on);
             backgroundChanged();
+            build();
         });
         c.addView(loop);
         TextView note = Ui.body(this, "Looping uses more battery. Kintline stops videos by itself if the phone gets warm.");
@@ -1040,15 +1050,19 @@ public final class MainActivity extends Activity {
 
     private void messagesCard() {
         LinearLayout c = section("Messages");
-        Switch flash = Ui.toggle(this, "Flash sidebar for notifications", Settings.flashMessages(this), conf.accent);
+        Ui.CustomSwitch flash = Ui.toggle(this, "Flash sidebar for notifications", Settings.flashMessages(this), conf.accent);
         flash.setLetterSpacing(0.14f);
-        Switch wake = Ui.toggle(this, "Also when the screen is off", Settings.wakeForMessages(this), conf.accent);
+        Ui.CustomSwitch wake = Ui.toggle(this, "Also when the screen is off", Settings.wakeForMessages(this), conf.accent);
         flash.setOnCheckedChangeListener((v, on) -> {
             Settings.setFlashMessages(this, on);
             wake.setEnabled(on);
+            build();
         });
         wake.setLetterSpacing(0.14f);
-        wake.setOnCheckedChangeListener((v, on) -> Settings.setWakeForMessages(this, on));
+        wake.setOnCheckedChangeListener((v, on) -> {
+            Settings.setWakeForMessages(this, on);
+            build();
+        });
         wake.setEnabled(Settings.flashMessages(this));
         c.addView(flash);
         c.addView(wake);
@@ -1169,19 +1183,43 @@ public final class MainActivity extends Activity {
      * since the sidebar's OFF button and the notification can change it while this screen is open.
      */
     private void apply(java.util.function.Consumer<Conf> change) {
+        apply(change, false);
+    }
+
+    private void applyAndBuild(java.util.function.Consumer<Conf> change) {
+        apply(change, true);
+    }
+
+    private void apply(
+            java.util.function.Consumer<Conf> change,
+            boolean rebuild
+    ) {
         if (busy) return;
+
         conf = Settings.conf(this);
+
         int previousAccent = conf.accent;
+
         change.accept(conf);
+
         boolean accentChanged = previousAccent != conf.accent;
+
         Settings.applyBackground(this, conf);
         Settings.save(this, conf);
+
         PanelService.refresh(this);
+
         io.execute(() -> {
-            if (!PanelService.command(Proto.RELOAD)) EngineLink.oneShot(conf, Proto.RELOAD);
+            if (!PanelService.command(Proto.RELOAD)) {
+                EngineLink.oneShot(conf, Proto.RELOAD);
+            }
         });
-        if (accentChanged) build();
-        else updateStatus();
+
+        if (rebuild || accentChanged) {
+            build();
+        } else {
+            updateStatus();
+        }
     }
 
     private interface IntSink {

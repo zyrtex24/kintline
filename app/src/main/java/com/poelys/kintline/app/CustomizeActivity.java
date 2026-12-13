@@ -40,18 +40,22 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
     private Conf conf;
     private LinearLayout content;
     private LinearLayout options;
+    private ScrollView pageScroll;
     private int selected = -1;
+    private String selectedBlockId;
+    private final List<String[]> availableApps = new ArrayList<>(); // {label, package}
+    private boolean appsLoaded;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        build();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         PanelService.edit(this);
+        refreshApps();
         build();
     }
 
@@ -72,8 +76,14 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
     @Override
     public void onBlockSelected(int index, String id) {
         runOnUiThread(() -> {
+            // A drag/reorder can report the already-selected block again at its new index.
+            // Update its position without rebuilding the options view.
+            boolean sameBlock = id != null && id.equals(selectedBlockId);
             selected = index;
-            fillOptions();
+            selectedBlockId = id;
+            if (!sameBlock) {
+                fillOptions();
+            }
         });
     }
 
@@ -81,7 +91,21 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
     public void onStripChanged() {
         runOnUiThread(() -> {
             List<String> blocks = Settings.blocks(this);
-            if (selected >= blocks.size()) selected = -1;
+
+            if (selectedBlockId != null) {
+                selected = blocks.indexOf(selectedBlockId);
+                if (selected < 0) {
+                    selectedBlockId = null;
+                    build();
+                    return;
+                }
+
+                // Reordering apps in the sidebar does not change this options list.
+                if ("apps".equals(selectedBlockId)) return;
+            } else if (selected >= blocks.size()) {
+                selected = -1;
+            }
+
             build();
         });
     }
@@ -93,19 +117,49 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
     private void build() {
         Ui.apply(this);
         conf = Settings.conf(this);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Ui.BG);
-        scroll.setFillViewport(true);
+
+        final int previousScrollY =
+                pageScroll == null ? 0 : pageScroll.getScrollY();
+
+        if (pageScroll == null) {
+            pageScroll = new ScrollView(this);
+            pageScroll.setBackgroundColor(Ui.BG);
+            pageScroll.setFillViewport(true);
+
+            pageScroll.setOnApplyWindowInsetsListener((v, insets) -> {
+                v.setPadding(
+                        0,
+                        insets.getSystemWindowInsetTop(),
+                        0,
+                        insets.getSystemWindowInsetBottom()
+                );
+                return insets;
+            });
+
+            setContentView(pageScroll);
+        }
+
         content = Ui.column(this);
+
         int side = Ui.dp(this, 22);
-        content.setPadding(side, Ui.dp(this, 30), side, Ui.dp(this, 40));
-        scroll.addView(content, new android.widget.FrameLayout.LayoutParams(Ui.maxWidth(this), ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_HORIZONTAL));
-        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
-            return insets;
-        });
-        setContentView(scroll);
+        content.setPadding(
+                side,
+                Ui.dp(this, 30),
+                side,
+                Ui.dp(this, 40)
+        );
+
+        pageScroll.removeAllViews();
+
+        pageScroll.addView(
+                content,
+                new android.widget.FrameLayout.LayoutParams(
+                        Ui.maxWidth(this),
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        Gravity.CENTER_HORIZONTAL
+                )
+        );
+
         sectionNo = 0;
 
         TextView title = Ui.text(this, "Customize", 34, Ui.TEXT, Ui.SANS_LIGHT);
@@ -127,6 +181,25 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
 
         content.addView(Ui.gap(this, 8));
         content.addView(Ui.button(this, "Done", conf.accent, true, v -> finish()));
+        
+        if (previousScrollY > 0) {
+            pageScroll.getViewTreeObserver().addOnPreDrawListener(
+                    new android.view.ViewTreeObserver.OnPreDrawListener() {
+                        @Override
+                        public boolean onPreDraw() {
+                            android.view.ViewTreeObserver observer =
+                                    pageScroll.getViewTreeObserver();
+
+                            if (observer.isAlive()) {
+                                observer.removeOnPreDrawListener(this);
+                            }
+
+                            pageScroll.scrollTo(0, previousScrollY);
+                            return true;
+                        }
+                    }
+            );
+        }
     }
 
     private LinearLayout section(String label) {
@@ -144,6 +217,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
         c.addView(Ui.choices(this, names, sel, conf.accent, i -> {
             Settings.applyPreset(this, Settings.LAYOUTS[i]);
             selected = -1;
+            selectedBlockId = null;
             PanelService.select(-1);
             changed();
         }));
@@ -169,6 +243,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
                 now.add(at, id);
                 Settings.setBlocks(this, now);
                 selected = at;
+                selectedBlockId = id;
                 PanelService.select(at);
                 changed();
             }));
@@ -229,6 +304,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
             now.remove(selected);
             Settings.setBlocks(this, now);
             selected = -1;
+            selectedBlockId = null;
             PanelService.select(-1);
             changed();
         }));
@@ -245,6 +321,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
             t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
             t.setOnClickListener(v -> {
                 selected = idx;
+                selectedBlockId = blocks.get(idx);
                 PanelService.select(idx);
                 fillOptions();
             });
@@ -256,12 +333,19 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
         List<String> now = Settings.blocks(this);
         int to = selected + d;
         if (to < 0 || to >= now.size()) return;
+
+        String movingId = now.get(selected);
         now.add(to, now.remove(selected));
         Settings.setBlocks(this, now);
         selected = to;
+        selectedBlockId = movingId;
         PanelService.select(to);
         PanelService.refresh(this);
-        fillOptions();
+
+        // The Apps options view is unchanged when its widget is moved.
+        if (!"apps".equals(movingId)) {
+            fillOptions();
+        }
     }
 
     private void clockOptions(LinearLayout c) {
@@ -313,51 +397,79 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
         }
     }
 
+    private void refreshApps() {
+        io.execute(() -> {
+            PackageManager pm = getPackageManager();
+            Intent launcher = new Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_LAUNCHER);
+
+            List<String[]> found = new ArrayList<>(); // {label, package}
+            for (ResolveInfo ri : pm.queryIntentActivities(launcher, 0)) {
+                String pkg = ri.activityInfo.packageName;
+                if (pkg.equals(getPackageName())) continue;
+
+                boolean duplicate = false;
+                for (String[] app : found) {
+                    if (app[1].equals(pkg)) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+
+                if (!duplicate) {
+                    found.add(new String[] {ri.loadLabel(pm).toString(), pkg});
+                }
+            }
+
+            // Keep one permanent alphabetical order; selection never affects sorting.
+            found.sort((a, b) -> {
+                int byLabel = a[0].compareToIgnoreCase(b[0]);
+                return byLabel != 0 ? byLabel : a[1].compareTo(b[1]);
+            });
+
+            main.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+
+                availableApps.clear();
+                availableApps.addAll(found);
+                appsLoaded = true;
+
+                // If the Apps options are visible, refresh them once with the new catalogue.
+                if ("apps".equals(selectedBlockId) && options != null) {
+                    fillOptions();
+                }
+            });
+        });
+    }
+
     private void appsOptions(LinearLayout c) {
         c.addView(Ui.body(this, "Up to " + Settings.MAX_APPS + ". Drag them on the sidebar to reorder them."));
         LinearLayout list = Ui.column(this);
         c.addView(list);
-        TextView wait = Ui.mono(this, "LOADING APPS…", 11, Ui.FAINT);
-        list.addView(wait);
-        io.execute(() -> {
-            PackageManager pm = getPackageManager();
-            Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-            List<String[]> apps = new ArrayList<>(); // {label, package}
-            for (ResolveInfo ri : pm.queryIntentActivities(launcher, 0)) {
-                String pkg = ri.activityInfo.packageName;
-                if (pkg.equals(getPackageName())) continue;
-                boolean dup = false;
-                for (String[] a : apps) dup |= a[1].equals(pkg);
-                if (!dup) apps.add(new String[] {ri.loadLabel(pm).toString(), pkg});
-            }
-            apps.sort((a, b) -> a[0].compareToIgnoreCase(b[0]));
-            main.post(() -> {
-                if (isFinishing()) return;
-                list.removeAllViews();
-                List<String> chosen = Settings.apps(this);
-                // The ones on the sidebar first, in their order, then the rest.
-                List<String[]> ordered = new ArrayList<>();
-                for (String p : chosen) for (String[] a : apps) if (a[1].equals(p)) ordered.add(a);
-                for (String[] a : apps) if (!chosen.contains(a[1])) ordered.add(a);
-                for (String[] a : ordered) {
-                    CheckBox cb = check(a[0], chosen.contains(a[1]));
-                    cb.setOnCheckedChangeListener((v, checked) -> {
-                        List<String> now = Settings.apps(this);
-                        if (checked && !now.contains(a[1])) {
-                            if (now.size() >= Settings.MAX_APPS) {
-                                v.setChecked(false);
-                                return;
-                            }
-                            now.add(a[1]);
-                        }
-                        if (!checked) now.remove(a[1]);
-                        Settings.setApps(this, now);
-                        PanelService.refresh(this);
-                    });
-                    list.addView(cb);
+
+        if (!appsLoaded) {
+            list.addView(Ui.mono(this, "LOADING APPS…", 11, Ui.FAINT));
+            return;
+        }
+
+        List<String> chosen = Settings.apps(this);
+        for (String[] app : availableApps) {
+            CheckBox cb = check(app[0], chosen.contains(app[1]));
+            cb.setOnCheckedChangeListener((v, checked) -> {
+                List<String> now = Settings.apps(this);
+                if (checked && !now.contains(app[1])) {
+                    if (now.size() >= Settings.MAX_APPS) {
+                        v.setChecked(false);
+                        return;
+                    }
+                    now.add(app[1]);
                 }
+                if (!checked) now.remove(app[1]);
+                Settings.setApps(this, now);
+                PanelService.refresh(this);
             });
-        });
+            list.addView(cb);
+        }
     }
 
     private CheckBox check(String label, boolean on) {

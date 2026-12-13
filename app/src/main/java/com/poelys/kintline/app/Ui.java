@@ -8,6 +8,8 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -22,7 +24,7 @@ import android.view.Window;
 import android.view.WindowInsetsController;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.Switch;
+import android.widget.CompoundButton;
 import android.widget.TextView;
 
 /**
@@ -199,18 +201,100 @@ final class Ui {
         return b;
     }
 
-    static Switch toggle(Context c, CharSequence s, boolean on, int accent) {
-        Switch sw = new Switch(c);
+    /** A square, keyboard-accessible toggle with the same checked/listener behavior as a switch. */
+    static final class CustomSwitch  extends CompoundButton {
+        private final Paint paint = new Paint();
+        private final int accent;
+        private final int accentOutline;
+
+        CustomSwitch (Context c, int accent) {
+            super(c);
+            this.accent = accent;
+            this.accentOutline = blendWithWhite(accent);
+            setButtonDrawable((android.graphics.drawable.Drawable) null);
+            setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            setPadding(0, dp(c, 8), dp(c, 58), dp(c, 8));
+            setMinHeight(dp(c, 48));
+            setMinimumHeight(dp(c, 48));
+            setClickable(true);
+            setFocusable(true);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setAntiAlias(false);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+
+            float density = getResources().getDisplayMetrics().density;
+
+            // Track: exactly 2:1.
+            float indicatorSize = 18f * density;
+            float trackWidth = indicatorSize * 2f;
+            float trackHeight = indicatorSize;
+
+            float right = getWidth() - dp(getContext(), 2);
+            float centerY = getHeight() / 2f;
+
+            float left = right - trackWidth;
+            float top = centerY - trackHeight / 2f;
+
+            // Track background.
+            paint.setColor(0xFF4E4E4E);
+            canvas.drawRect(
+                    left, top,
+                    right, top + trackHeight,
+                    paint
+            );
+
+            boolean checked = isChecked();
+
+            int fill = checked ? accent : 0xFF8E8E8E;
+            int outline = checked ? accentOutline : 0xFFDDDDDD;
+
+            // Indicator: exactly 1:1, same height as track.
+            float indicatorLeft = checked ? right - indicatorSize : left;
+            float indicatorTop = top;
+
+            // Full-size outline.
+            paint.setColor(outline);
+            canvas.drawRect(
+                    indicatorLeft,
+                    indicatorTop,
+                    indicatorLeft + indicatorSize,
+                    indicatorTop + indicatorSize,
+                    paint
+            );
+
+            // Inset fill.
+            paint.setColor(fill);
+
+            float inset = Math.max(1f, density);
+
+            canvas.drawRect(
+                    indicatorLeft + inset,
+                    indicatorTop + inset,
+                    indicatorLeft + indicatorSize - inset,
+                    indicatorTop + indicatorSize - inset,
+                    paint
+            );
+        }
+
+        private static int blendWithWhite(int color) {
+            int r = (Color.red(color) + 255) / 2;
+            int g = (Color.green(color) + 255) / 2;
+            int b = (Color.blue(color) + 255) / 2;
+            return Color.rgb(r, g, b);
+        }
+    }
+
+    static CustomSwitch  toggle(Context c, CharSequence s, boolean on, int accent) {
+        CustomSwitch  sw = new CustomSwitch (c, accent);
         sw.setText(s.toString().toUpperCase());
         sw.setTextColor(SUB);
         sw.setTypeface(MONO);
         sw.setTextSize(11);
         sw.setChecked(on);
-        int[][] states = {{android.R.attr.state_checked}, {}};
-        sw.setThumbTintList(new ColorStateList(states, new int[] {accent, 0xFF8A8A8A}));
-        sw.setTrackTintList(new ColorStateList(states, new int[] {TRACK, TRACK}));
-        sw.setTrackTintMode(android.graphics.PorterDuff.Mode.SRC);
-        sw.setPadding(0, dp(c, 8), 0, dp(c, 8));
         return sw;
     }
 

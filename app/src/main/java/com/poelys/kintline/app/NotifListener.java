@@ -223,4 +223,19 @@ public final class NotifListener extends NotificationListenerService {
 
         return null;
     }
+    
+    public static void dismissNotification(String key) {
+        NotifListener service = instance;
+        if (service == null || key == null) return;
+
+        try {
+            service.cancelNotification(key);
+        } catch (RuntimeException e) {
+            android.util.Log.e(
+                    "Kintline",
+                    "Could not dismiss notification: " + key,
+                    e
+            );
+        }
+    }
 }
