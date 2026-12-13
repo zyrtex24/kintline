@@ -67,7 +67,7 @@ final class Ui {
             FAINT = 0xFF8E8E8E; WELL = 0xFFEEEEEA; RIPPLE = 0x22000000; TRACK = 0xFFCFCFCA;
         } else {
             BG = 0xFF000000; RULE = 0xFF1C1C1C; EDGE = 0xFF363636; TEXT = 0xFFEDEDED; SUB = 0xFF8A8A8A;
-            FAINT = 0xFF4D4D4D; WELL = 0xFF080808; RIPPLE = 0x22FFFFFF; TRACK = 0xFF2A2A2A;
+            FAINT = 0xFF676767; WELL = 0xFF080808; RIPPLE = 0x22FFFFFF; TRACK = 0xFF2A2A2A;
         }
     }
 
@@ -134,7 +134,7 @@ final class Ui {
         body.setPadding(0, dp(c, 18), 0, dp(c, 26));
         SpannableStringBuilder sb = new SpannableStringBuilder(number + "   " + label.toUpperCase());
         sb.setSpan(new ForegroundColorSpan(ink(accent)), 0, number.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        TextView t = mono(c, sb, 11, SUB);
+        TextView t = mono(c, sb, 13, ink(accent));
         t.setLetterSpacing(0.18f);
         t.setPadding(0, 0, 0, dp(c, 14));
         body.addView(t);
@@ -172,7 +172,7 @@ final class Ui {
     }
 
     static TextView label(Context c, CharSequence s) {
-        TextView t = mono(c, s.toString().toUpperCase(), 11, FAINT);
+        TextView t = mono(c, s.toString().toUpperCase(), 11, SUB);
         t.setLetterSpacing(0.14f);
         t.setPadding(0, dp(c, 4), 0, dp(c, 8));
         return t;
@@ -201,10 +201,10 @@ final class Ui {
 
     static Switch toggle(Context c, CharSequence s, boolean on, int accent) {
         Switch sw = new Switch(c);
-        sw.setText(s);
-        sw.setTextColor(TEXT);
-        sw.setTypeface(SANS);
-        sw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        sw.setText(s.toString().toUpperCase());
+        sw.setTextColor(SUB);
+        sw.setTypeface(MONO);
+        sw.setTextSize(11);
         sw.setChecked(on);
         int[][] states = {{android.R.attr.state_checked}, {}};
         sw.setThumbTintList(new ColorStateList(states, new int[] {accent, 0xFF8A8A8A}));

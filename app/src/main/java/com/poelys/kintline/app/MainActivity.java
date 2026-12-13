@@ -188,10 +188,10 @@ public final class MainActivity extends Activity {
         line.setBackgroundColor(Ui.ink(conf.accent));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max(2, Ui.dp(this, 1.5f)), Ui.dp(this, 34));
         lp.leftMargin = Ui.dp(this, 10);
-        lp.bottomMargin = Ui.dp(this, 4);
+        lp.bottomMargin = Ui.dp(this, 7);
         r.addView(line, lp);
         words.addView(r);
-        TextView tag = Ui.mono(this, "A SIDEBAR FOR THE BROKEN EDGE", 11, Ui.FAINT);
+        TextView tag = Ui.mono(this, "A SIDEBAR FOR THE BROKEN EDGE", 11, Ui.ink(conf.accent));
         tag.setLetterSpacing(0.18f);
         tag.setPadding(0, Ui.dp(this, 10), 0, 0);
         words.addView(tag);
@@ -221,6 +221,7 @@ public final class MainActivity extends Activity {
         c.addView(lampRow);
         status = Ui.body(this, "");
         enabledSwitch = Ui.toggle(this, "Enable Sidebar", conf.enabled, conf.accent);
+        enabledSwitch.setTextSize(14);
         enabledSwitch.setOnCheckedChangeListener((v, on) -> {
             if (busy) return;
             if (on && !conf.isConfigured()) {
@@ -318,9 +319,6 @@ public final class MainActivity extends Activity {
         c.addView(Ui.button(this, "Customize Widgets", conf.accent, true, v -> startActivity(new Intent(this, CustomizeActivity.class))));
         c.addView(Ui.gap(this, 14));
         Switch aod = Ui.toggle(this, "Dim sidebar on AOD", conf.aod, conf.accent);
-        aod.setTextColor(Ui.FAINT);
-        aod.setTextSize(11);
-        aod.setTypeface(Ui.MONO);
         aod.setLetterSpacing(0.14f);
         aod.setOnCheckedChangeListener((v, on) -> apply(k -> k.aod = on));
         c.addView(aod);
@@ -345,9 +343,6 @@ public final class MainActivity extends Activity {
         c.addView(iconHeading);
 
         Switch launcherIcons = Ui.toggle(this, "Colored App Icons", Settings.useLauncherAppIcons(this), conf.accent);
-        launcherIcons.setTextColor(Ui.FAINT);
-        launcherIcons.setTextSize(11);
-        launcherIcons.setTypeface(Ui.MONO);
         launcherIcons.setLetterSpacing(0.14f);
         launcherIcons.setOnCheckedChangeListener((view, enabled) -> {
             Settings.setUseLauncherAppIcons(this, enabled);
@@ -447,7 +442,7 @@ public final class MainActivity extends Activity {
                 apply(k -> k.accent = color);
                 build();
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32));
             lp.rightMargin = Ui.dp(this, 7);
             presets.addView(swatch, lp);
         }
@@ -495,7 +490,7 @@ public final class MainActivity extends Activity {
         hex.setBackgroundColor(Color.TRANSPARENT);
         FrameLayout.LayoutParams hexLp = new FrameLayout.LayoutParams(-1, -1);
         hexBox.addView(hex, hexLp);
-        hexColumn.addView(hexBox, new LinearLayout.LayoutParams(Ui.dp(this, 86), Ui.dp(this, 38)));
+        hexColumn.addView(hexBox, new LinearLayout.LayoutParams(Ui.dp(this, 86), Ui.dp(this, 32)));
         top.addView(hexColumn);
         c.addView(top);
 
@@ -610,7 +605,7 @@ public final class MainActivity extends Activity {
         refreshCustom[0] = () -> {
             customRow.removeAllViews();
             for (int color : Settings.customAccents(this)) {
-                View swatch = colorSwatch(color, false);
+                View swatch = colorSwatch(color, color == conf.accent);
                 final boolean[] overwritten = {false};
                 final boolean[] deleted = {false};
                 final Runnable[] overwriteTask = new Runnable[1];
@@ -647,8 +642,8 @@ public final class MainActivity extends Activity {
                         case android.view.MotionEvent.ACTION_DOWN:
                             overwritten[0] = false;
                             deleted[0] = false;
-                            main.postDelayed(overwriteTask[0], 1500);
-                            main.postDelayed(deleteTask[0], 2500);
+                            main.postDelayed(overwriteTask[0], 550);
+                            main.postDelayed(deleteTask[0], 1350);
                             return true;
                         case android.view.MotionEvent.ACTION_UP:
                             main.removeCallbacks(overwriteTask[0]);
@@ -671,11 +666,11 @@ public final class MainActivity extends Activity {
                             return true;
                     }
                 });
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 26), Ui.dp(this, 26));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32));
                 lp.rightMargin = Ui.dp(this, 7);
                 customRow.addView(swatch, lp);
             }
-            TextView add = Ui.mono(this, "+", 24, Ui.TEXT);
+            TextView add = Ui.mono(this, "+", 24, Ui.FAINT);
             add.setGravity(Gravity.CENTER);
             add.setBackground(Ui.rect(Color.TRANSPARENT, Ui.TEXT, 1.5f, 3, this));
             add.setOnClickListener(v -> {
@@ -688,15 +683,17 @@ public final class MainActivity extends Activity {
                 Settings.setCustomAccents(this, list);
                 refreshCustom[0].run();
             });
-            LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(Ui.dp(this, 34), Ui.dp(this, 34));
+            LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32));
             customRow.addView(add, addLp);
         };
         c.addView(customRow);
         refreshCustom[0].run();
-        TextView guide = Ui.body(this, "Press + to add current color. Tap to apply it. Hold for 1.5s to overwrite it. "
-                + "Hold for 3s to delete it. Upto 12 presets.");
-        guide.setPadding(0, Ui.dp(this, 10), 0, 0);
-        c.addView(guide);
+        TextView note = Ui.body(this, "Press + to add current color. Tap to apply it. Hold for 0.5s to overwrite it. "
+                + "Hold for 1.5s to delete it. Upto 12 presets.");
+        note.setTextSize(12);
+        note.setTextColor(Ui.FAINT);
+        note.setPadding(0, Ui.dp(this, 10), 0, 0);
+        c.addView(note);
     }
 
     /** Distinct short/long haptic confirmation for custom-preset hold actions. */
@@ -854,9 +851,6 @@ public final class MainActivity extends Activity {
         });
         c.addView(bgPos);
         Switch loop = Ui.toggle(this, "Loop video when screen is on", Settings.videoLoop(this), conf.accent);
-        loop.setTextColor(Ui.FAINT);
-        loop.setTextSize(11);
-        loop.setTypeface(Ui.MONO);
         loop.setLetterSpacing(0.14f);
         loop.setOnCheckedChangeListener((v, on) -> {
             Settings.setVideoLoop(this, on);
@@ -865,6 +859,7 @@ public final class MainActivity extends Activity {
         c.addView(loop);
         TextView note = Ui.body(this, "Looping uses more battery. Kintline stops videos by itself if the phone gets warm.");
         note.setTextSize(12);
+        note.setTextColor(Ui.FAINT);
         c.addView(note);
     }
 
@@ -1012,18 +1007,12 @@ public final class MainActivity extends Activity {
     private void messagesCard() {
         LinearLayout c = section("Messages");
         Switch flash = Ui.toggle(this, "Flash sidebar for notifications", Settings.flashMessages(this), conf.accent);
-        flash.setTextColor(Ui.FAINT);
-        flash.setTextSize(11);
-        flash.setTypeface(Ui.MONO);
         flash.setLetterSpacing(0.14f);
         Switch wake = Ui.toggle(this, "Also when the screen is off", Settings.wakeForMessages(this), conf.accent);
         flash.setOnCheckedChangeListener((v, on) -> {
             Settings.setFlashMessages(this, on);
             wake.setEnabled(on);
         });
-        wake.setTextColor(Ui.FAINT);
-        wake.setTextSize(11);
-        wake.setTypeface(Ui.MONO);
         wake.setLetterSpacing(0.14f);
         wake.setOnCheckedChangeListener((v, on) -> Settings.setWakeForMessages(this, on));
         wake.setEnabled(Settings.flashMessages(this));
@@ -1032,6 +1021,7 @@ public final class MainActivity extends Activity {
         TextView note = Ui.body(this, "Silent chats and Do not disturb are respected. With the screen off, the screen comes on "
                 + "for the flash and goes off again as usual, at most twice a minute.");
         note.setTextSize(12);
+        note.setTextColor(Ui.FAINT);
         note.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
         c.addView(note);
         notifAccess = Ui.mono(this, "", 11, Ui.ink(conf.accent));
@@ -1047,7 +1037,7 @@ public final class MainActivity extends Activity {
         content.addView(rule, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Ui.dp(this, 1))));
         LinearLayout body = Ui.column(this);
         body.setVisibility(View.VISIBLE);
-        TextView head = Ui.mono(this, "ADVANCED", 11, Ui.SUB);
+        TextView head = Ui.mono(this, "ADVANCED", 12, Ui.SUB);
         head.setLetterSpacing(0.18f);
         head.setPadding(0, Ui.dp(this, 20), 0, Ui.dp(this, 26));
         content.addView(head);
