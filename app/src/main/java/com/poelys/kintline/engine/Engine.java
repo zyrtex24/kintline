@@ -672,11 +672,6 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
         t.apply();
     }
 
-    /** Side of the square at the far end of the sidebar that the OFF button owns. */
-    private int offZone() {
-        return geo == null ? 0 : Math.min(geo.panel.width(), geo.panel.height());
-    }
-
     /** OFF button square, panel-local: bottom end of a vertical sidebar, right end of a horizontal one. */
     private RectF offRect(int w, int h) {
         int z = Math.min(w, h);

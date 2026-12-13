@@ -6,7 +6,6 @@ package com.poelys.kintline.app;
 import com.poelys.kintline.R;
 import android.content.res.Resources;
 import android.graphics.Canvas;
-import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 
 /** Vector icons used by the buttons, quick-settings and player widgets. */

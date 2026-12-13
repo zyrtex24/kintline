@@ -5,8 +5,6 @@ package com.poelys.kintline.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -14,7 +12,6 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -27,7 +24,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.text.InputType;
 import android.text.InputFilter;
@@ -124,29 +120,34 @@ public final class MainActivity extends Activity {
 
     private void build() {
         final int previousScrollY = pageScroll == null ? 0 : pageScroll.getScrollY();
+
         Ui.apply(this);
         conf = Settings.conf(this);
-        ScrollView scroll = new ScrollView(this);
-        pageScroll = scroll;
-        scroll.setBackgroundColor(Ui.BG);
-        scroll.setFillViewport(true);
+
+        // Keep the ScrollView itself alive across rebuilds. Only its content is replaced.
+        if (pageScroll == null) {
+            pageScroll = new ScrollView(this);
+            pageScroll.setBackgroundColor(Ui.BG);
+            pageScroll.setFillViewport(true);
+            pageScroll.setOnApplyWindowInsetsListener((v, insets) -> {
+                v.setPadding(0, insets.getSystemWindowInsetTop(), 0,
+                        insets.getSystemWindowInsetBottom());
+                return insets;
+            });
+            setContentView(pageScroll);
+        }
+
         root = Ui.column(this);
-        scroll.addView(root);
         content = Ui.column(this);
         int side = Ui.dp(this, 22);
         content.setPadding(side, Ui.dp(this, 36), side, Ui.dp(this, 48));
-        scroll.setOnApplyWindowInsetsListener((v, insets) -> {
-            v.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
-            return insets;
-        });
-        setContentView(scroll);
-        // Restore after layout so the ScrollView has its updated content and scroll range.
-        scroll.post(() -> scroll.scrollTo(0, previousScrollY));
 
         sectionNo = 0;
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.maxWidth(this), ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                Ui.maxWidth(this), ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.gravity = Gravity.CENTER_HORIZONTAL;
         root.addView(content, clp);
+
         header();
         statusCard();
         stripCard();
@@ -156,10 +157,47 @@ public final class MainActivity extends Activity {
         messagesCard();
         keyboardCard();
         advanced();
-        TextView foot = Ui.mono(this, "KINTLINE " + version() + " · OPEN SOURCE · BY POELYS", 10, Ui.FAINT);
+
+        TextView foot = Ui.mono(this,
+                "KINTLINE " + version() + " · OPEN SOURCE · BY POELYS",
+                10, Ui.FAINT);
         foot.setLetterSpacing(0.16f);
         foot.setPadding(0, Ui.dp(this, 8), 0, 0);
         content.addView(foot);
+
+        /** Replace the content, then restore the offset at pre-draw time.
+         *  At this point the new child has been measured, so scrollTo() won't
+         *  be clamped to the old (now empty) scroll range. This runs before the
+         *  frame is drawn, avoiding a visible jump to the top.
+         */
+        pageScroll.removeAllViews();
+        pageScroll.addView(root);
+
+        pageScroll.getViewTreeObserver().addOnPreDrawListener(
+                new android.view.ViewTreeObserver.OnPreDrawListener() {
+                    private boolean restored;
+
+                    @Override
+                    public boolean onPreDraw() {
+                        if (!restored) {
+                            restored = true;
+
+                            /** Remove from the CURRENT observer. Replacing the child can
+                             *  cause Android to replace the ViewTreeObserver; removing this
+                             *  listener from a stale observer can leave it running every frame.
+                             */
+                            android.view.ViewTreeObserver currentObserver =
+                                    pageScroll.getViewTreeObserver();
+                            if (currentObserver.isAlive()) {
+                                currentObserver.removeOnPreDrawListener(this);
+                            }
+
+                            pageScroll.scrollTo(0, previousScrollY);
+                        }
+                        return true;
+                    }
+                });
+
         updateStatus();
     }
 
@@ -438,10 +476,7 @@ public final class MainActivity extends Activity {
         LinearLayout presets = Ui.row(this);
         for (int color : Settings.ACCENTS) {
             View swatch = colorSwatch(color, color == conf.accent);
-            swatch.setOnClickListener(v -> {
-                apply(k -> k.accent = color);
-                build();
-            });
+            swatch.setOnClickListener(v -> apply(k -> k.accent = color));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32));
             lp.rightMargin = Ui.dp(this, 7);
             presets.addView(swatch, lp);
@@ -654,7 +689,6 @@ public final class MainActivity extends Activity {
                                 if (at >= 0 && at < list.size()) {
                                     updatecolor.accept(list.get(at));
                                     commit.run();
-                                    build();
                                 }
                             }
                             return true;
@@ -1139,44 +1173,15 @@ public final class MainActivity extends Activity {
         conf = Settings.conf(this);
         int previousAccent = conf.accent;
         change.accept(conf);
+        boolean accentChanged = previousAccent != conf.accent;
         Settings.applyBackground(this, conf);
-        if (previousAccent != conf.accent) recolorAccentViews(root, previousAccent, conf.accent);
         Settings.save(this, conf);
         PanelService.refresh(this);
         io.execute(() -> {
             if (!PanelService.command(Proto.RELOAD)) EngineLink.oneShot(conf, Proto.RELOAD);
         });
-        updateStatus();
-    }
-
-    /**
-     * Re-tints the existing settings hierarchy in place. This keeps the current scroll surface
-     * attached, avoiding a one-frame jump to the top when the accent is changed.
-     */
-    private void recolorAccentViews(View view, int oldAccent, int newAccent) {
-        if (view == null || oldAccent == newAccent) return;
-        int oldInk = Ui.ink(oldAccent), newInk = Ui.ink(newAccent);
-        if (view instanceof TextView) {
-            TextView text = (TextView) view;
-            int current = text.getCurrentTextColor();
-            if (current == oldAccent) text.setTextColor(newAccent);
-            else if (current == oldInk) text.setTextColor(newInk);
-        }
-        if (view instanceof SeekBar) {
-            SeekBar bar = (SeekBar) view;
-            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(newAccent));
-            bar.setThumbTintList(android.content.res.ColorStateList.valueOf(newAccent));
-        } else if (view instanceof Switch) {
-            Switch toggle = (Switch) view;
-            int[][] states = {{android.R.attr.state_checked}, {}};
-            toggle.setTrackTintList(new android.content.res.ColorStateList(states,
-                    new int[] {newAccent, Ui.TRACK}));
-        }
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++)
-                recolorAccentViews(group.getChildAt(i), oldAccent, newAccent);
-        }
+        if (accentChanged) build();
+        else updateStatus();
     }
 
     private interface IntSink {
