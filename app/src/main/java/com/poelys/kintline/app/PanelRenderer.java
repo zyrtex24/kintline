@@ -425,7 +425,7 @@ final class PanelRenderer {
     private static float flexWeight(String id) {
         switch (id) {
             case "player": return 1.0f;
-            case "notifications": return 1.0f
+            case "notifications": return 1.0f;
             case "space": return 0.6f;
             default: return 0f;
         }
