@@ -16,6 +16,10 @@ import android.view.MotionEvent;
 import android.view.SurfaceControl;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 import java.nio.ByteBuffer;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -76,7 +80,8 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
     private volatile boolean imeVisible;
     private volatile boolean quit;
     private VideoBg video;
-    private volatile Recorder recorder; // demo recording, when asked for
+    private volatile Recorder recorder;
+    private volatile String recordingOutputPath;
     private volatile boolean hot; // Android says the phone is warm: no video
     private String backScaleKey; // the back-gesture setting we widened, if any
     private String backScaleOrig;
@@ -455,23 +460,158 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
         cur = p;
     }
 
-    /** Demo recording of the panel, sidebar included (see {@link Recorder}). */
-    private void startRecording(String secs) {
-        synchronized (lock) {
-            Recorder old = recorder;
-            if (old != null && !old.done()) return;
-            Sys.Disp d = Sys.display();
-            boolean sideways = (d.rotation & 1) == 1;
-            int w = sideways ? d.natH : d.natW, h = sideways ? d.natW : d.natH;
-            Geometry.Proj p = cur;
-            if (p == null) {
-                Rect full = new Rect(0, 0, w, h);
-                p = new Geometry.Proj(d.rotation, new Rect(0, 0, d.logicalW, d.logicalH), full);
+    private static String captureTimestamp() {
+        return new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
+                .format(new Date());
+    }
+    
+    private static File captureOutput(String directory, String prefix, String extension) {
+        File folder = new File(directory);
+        if (!folder.exists() && !folder.mkdirs()) {
+            throw new IllegalStateException("Cannot create capture folder: " + directory);
+        }
+    
+        String base = prefix + "_" + captureTimestamp();
+        File output = new File(folder, base + extension);
+    
+        int suffix = 1;
+        while (output.exists()) {
+            output = new File(folder, base + "_" + suffix++ + extension);
+        }
+    
+        return output;
+    }
+
+    private void startRecording(String args) {
+        try {
+            int last = args.lastIndexOf('|');
+            int secondLast = last < 0 ? -1 : args.lastIndexOf('|', last - 1);
+    
+            if (secondLast < 0 || last < 0) {
+                throw new IllegalArgumentException("Invalid recording settings");
             }
-            try {
-                recorder = Recorder.start(w, h, Integer.parseInt(secs.trim()), p);
-            } catch (Exception e) {
-                Log.w("recording failed: " + e);
+    
+            String directory = args.substring(0, secondLast);
+            int resolution = Integer.parseInt(args.substring(secondLast + 1, last));
+            int fps = Integer.parseInt(args.substring(last + 1));
+    
+            if (fps != 24 && fps != 30 && fps != 60) fps = 30;
+    
+            synchronized (lock) {
+                Recorder old = recorder;
+                if (old != null && !old.done()) {
+                    Log.w("recording is already running");
+                    return;
+                }
+    
+                File output = captureOutput(directory, "kintline_srecorder", ".mp4");
+    
+                Sys.Disp d = Sys.display();
+                boolean sideways = (d.rotation & 1) == 1;
+    
+                int nativeW = sideways ? d.natH : d.natW;
+                int nativeH = sideways ? d.natW : d.natH;
+    
+                int targetLongEdge = resolution == 1 ? 1920
+                        : resolution == 2 ? 1280 : 0;
+    
+                int w = nativeW;
+                int h = nativeH;
+    
+                if (targetLongEdge > 0) {
+                    int currentLongEdge = Math.max(nativeW, nativeH);
+                    w = Math.round(nativeW * targetLongEdge / (float) currentLongEdge);
+                    h = Math.round(nativeH * targetLongEdge / (float) currentLongEdge);
+                }
+    
+                w = Math.max(2, w & ~1);
+                h = Math.max(2, h & ~1);
+    
+                Geometry.Proj projection = cur;
+                if (projection == null) {
+                    projection = new Geometry.Proj(
+                            d.rotation,
+                            new Rect(0, 0, d.logicalW, d.logicalH),
+                            new Rect(0, 0, nativeW, nativeH));
+                }
+    
+                recorder = Recorder.start(
+                        w, h, fps, output.getAbsolutePath(), projection);
+                        recordingOutputPath = output.getAbsolutePath();
+            }
+    
+            link.sendStatus("recording_started");
+    
+        } catch (Exception e) {
+            Log.w("recording failed: " + e);
+            link.sendStatus("recording_failed");
+        }
+    }
+
+    private void waitForRecordingStop(Recorder r, String path) {
+        if (r == null || r.done()) {
+            if (path != null) {
+                link.sendStatus("media:video/mp4|" + path);
+            }
+            link.sendStatus("recording_stopped");
+            return;
+        }
+    
+        timer.schedule(
+                () -> waitForRecordingStop(r, path),
+                50,
+                TimeUnit.MILLISECONDS
+        );
+    }
+
+    private void saveInternalScreenshot(String directory) {
+        Bitmap bitmap = null;
+    
+        try {
+            File folder = new File(directory);
+    
+            if (!folder.exists() && !folder.mkdirs()) {
+                throw new IllegalStateException("Cannot create screenshot directory");
+            }
+    
+            if (!folder.isDirectory() || !folder.canWrite()) {
+                throw new IllegalStateException("Screenshot directory is not writable");
+            }
+    
+            bitmap = Shot.capture();
+    
+            if (bitmap == null) {
+                throw new IllegalStateException("Screen capture returned no image");
+            }
+    
+            String stamp = new SimpleDateFormat(
+                    "yyyyMMdd_HHmmss", Locale.US).format(new Date());
+    
+            File output = new File(folder, "kintline_screenshot_" + stamp + ".png");
+    
+            for (int i = 1; output.exists(); i++) {
+                output = new File(folder,
+                        "kintline_screenshot_" + stamp + "_" + i + ".png");
+            }
+    
+            try (FileOutputStream stream = new FileOutputStream(output)) {
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                    throw new IllegalStateException("PNG compression failed");
+                }
+                stream.flush();
+            }
+    
+            Log.i("internal screenshot saved: " + output);
+            link.sendStatus("media:image/png|" + output.getAbsolutePath());
+            link.sendStatus("screenshot_taken");
+    
+        } catch (Exception e) {
+            Log.w("internal screenshot failed: " + e);
+            link.sendStatus("screenshot_failed");
+    
+        } finally {
+            if (bitmap != null && !bitmap.isRecycled()) {
+                bitmap.recycle();
             }
         }
     }
@@ -989,7 +1129,12 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
             case Proto.A_QUICK_SETTINGS: Sys.execAsync("cmd", "statusbar", "expand-settings"); break;
             case Proto.A_RECORD_STOP: {
                 Recorder r = recorder;
-                if (r != null) r.stop();
+                String path = recordingOutputPath;
+            
+                if (r != null && !r.done()) {
+                    r.stop();
+                    waitForRecordingStop(r, path);
+                }
                 break;
             }
             case Proto.A_THERMAL_HOT:
@@ -1011,8 +1156,12 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
                 }
                 break;
             default:
-                if (a.startsWith(Proto.A_RECORD)) {
-                    startRecording(a.substring(Proto.A_RECORD.length()));
+                if (a.startsWith("capture-shot:")) {
+                    saveInternalScreenshot(a.substring("capture-shot:".length()));
+                    break;
+                }
+                if (a.startsWith("record-start:")) {
+                    startRecording(a.substring("record-start:".length()));
                     break;
                 }
                 if (a.startsWith(Proto.A_QS)) {

@@ -28,9 +28,9 @@ public final class Settings {
     private Settings() {}
 
     public static final String[] ALL_BUTTONS = {
-            "back", "home", "recents", "notifications", "quicksettings", "screenshot",
-            "playpause", "volup", "voldown", "lock"};
-    private static final String DEFAULT_BUTTONS = "back,home,recents,notifications,playpause,screenshot,lock";
+            "back", "home", "recents", "notifications", "quicksettings","screenshot",
+            "screenrecord","playpause", "volup", "voldown", "lock"};
+    private static final String DEFAULT_BUTTONS = "home,recents,notifications,screenshot";
 
     /** Line green, paper white, signal orange, amber, ice blue, alarm red. */
     public static final int[] ACCENTS = {0xFF39FF5A, 0xFFEDEDED, 0xFFFF6B1A, 0xFFFFC23D, 0xFF5CD6FF, 0xFFFF3B30};
@@ -68,6 +68,40 @@ public final class Settings {
 
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("panel", Context.MODE_PRIVATE);
+    }
+
+    // ---------------------------------------------------------------- screen capture
+
+    private static final String DEFAULT_CAPTURE_PATH =
+        "/storage/emulated/0/Movies/Kintline";
+
+    public static String capturePath(Context c) {
+        return prefs(c).getString("capture_path", DEFAULT_CAPTURE_PATH);
+    }
+
+    public static void setCapturePath(Context c, String path) {
+        if (path != null && !path.trim().isEmpty()) {
+            prefs(c).edit().putString("capture_path", path.trim()).apply();
+        }
+    }
+
+    public static int captureResolution(Context c) {
+        return prefs(c).getInt("capture_resolution", 0);
+    }
+
+    public static void setCaptureResolution(Context c, int value) {
+        prefs(c).edit().putInt("capture_resolution",
+                Math.max(0, Math.min(2, value))).apply();
+    }
+
+    public static int captureFps(Context c) {
+        return prefs(c).getInt("capture_fps", 30);
+    }
+
+    public static void setCaptureFps(Context c, int value) {
+        if (value == 24 || value == 30 || value == 60) {
+            prefs(c).edit().putInt("capture_fps", value).apply();
+        }
     }
 
     // Whether the Apps widget should display full-color launcher artwork or monochrome glyphs.
@@ -206,20 +240,24 @@ public final class Settings {
     }
 
     public static final String[] ALL_TILES = {
-            "wifi", "bluetooth", "data", "airplane", "location", "dnd", "rotate", "saver", "autobright", "torch", "screenshot"};
-    private static final String DEFAULT_TILES = "wifi,bluetooth,data,dnd,location,rotate,saver,torch,screenshot";
+            "wifi", "bluetooth", "data", "airplane", "location", "dnd", "rotate", "saver", "autobright", "torch"};
+    private static final String DEFAULT_TILES = "wifi,bluetooth,data,location,torch";
 
     public static List<String> tiles(Context c) {
-        android.content.SharedPreferences p = prefs(c);
+        SharedPreferences p = prefs(c);
         List<String> out = new ArrayList<>();
+
         for (String t : p.getString("tiles", DEFAULT_TILES).split(",")) {
-            if (Arrays.asList(ALL_TILES).contains(t) && !out.contains(t)) out.add(t);
+            if (Arrays.asList(ALL_TILES).contains(t) && !out.contains(t)) {
+                out.add(t);
+            }
         }
-        // Add the new QS Screenshot action once to existing installations as well as fresh installs.
-        if (!p.getBoolean("qs_screenshot_added", false)) {
-            if (!out.contains("screenshot")) out.add("screenshot");
-            p.edit().putBoolean("qs_screenshot_added", true).putString("tiles", String.join(",", out)).apply();
+
+        // Remove Screenshot from existing users' saved Quick Settings too.
+        if (out.remove("screenshot")) {
+            p.edit().putString("tiles", String.join(",", out)).apply();
         }
+
         return out;
     }
 

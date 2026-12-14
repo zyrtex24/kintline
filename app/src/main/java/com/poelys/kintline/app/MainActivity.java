@@ -19,6 +19,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Vibrator;
 import android.os.VibrationEffect;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
@@ -49,6 +50,7 @@ import java.util.concurrent.Executors;
 /** Settings and status. Every change is saved to the shared config and the engine reloads it. */
 public final class MainActivity extends Activity {
     private static final int REQ_IMAGES = 10;
+    private static final int REQ_CAPTURE_FOLDER = 12;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -56,6 +58,11 @@ public final class MainActivity extends Activity {
     private Conf conf;
     private boolean engineAlive;
     private boolean busy;
+    // Rebuild the Activity after the engine restores the full display dimensions.
+    private boolean rebuildAfterDisplayRestore;
+    // Track the actual display aspect independently of engine process state: the user can
+    // turn the sidebar off while the engine remains alive.
+    private Boolean lastDisplayNarrowed;
 
     private LinearLayout content;
     private TextView status;
@@ -75,6 +82,9 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // Establish the display state before laying out this visible Activity so the poller
+        // can detect a later sidebar-off transition even if the engine stays running.
+        lastDisplayNarrowed = BootReceiver.screenLeftNarrowed(this);
         conf = Settings.conf(this);
         build();
         // Re-attempt media-session access after returning from Android's notification-access screen.
@@ -99,10 +109,35 @@ public final class MainActivity extends Activity {
         public void run() {
             io.execute(() -> {
                 boolean alive = PanelService.engineConnected || EngineLink.alive(conf);
+                boolean displayNarrowed = BootReceiver.screenLeftNarrowed(MainActivity.this);
                 main.post(() -> {
-                    if (alive != engineAlive) {
-                        engineAlive = alive;
-                        if (alive) PanelService.start(MainActivity.this);
+                    boolean wasAlive = engineAlive;
+                    Boolean previousDisplayNarrowed = lastDisplayNarrowed;
+                    engineAlive = alive;
+                    lastDisplayNarrowed = displayNarrowed;
+                    if (!wasAlive && alive) {
+                        rebuildAfterDisplayRestore = false;
+                        PanelService.start(MainActivity.this);
+                    }
+
+                    /** If the engine stops while its sidebar is still enabled, wait for its
+                     * shutdown guardian to restore the full display before rebuilding.
+                     */
+                    if (wasAlive && !alive && conf.enabled) {
+                        rebuildAfterDisplayRestore = true;
+                    }
+
+                    /** While the engine stays up, only a real sidebar-driven resolution change
+                     *  needs a rebuild. Starting the engine by itself never does.
+                     */
+                    boolean sidebarResolutionChanged = wasAlive && alive
+                            && previousDisplayNarrowed != null
+                            && previousDisplayNarrowed != displayNarrowed;
+                    boolean displayRestoredAfterStop = rebuildAfterDisplayRestore && !displayNarrowed;
+                    if (sidebarResolutionChanged || displayRestoredAfterStop) {
+                        rebuildAfterDisplayRestore = false;
+                        recreate();
+                        return;
                     }
                     updateStatus();
                 });
@@ -153,6 +188,7 @@ public final class MainActivity extends Activity {
         contentSizeCard();
         backgroundCard();
         colorCard();
+        captureCard();
         messagesCard();
         keyboardCard();
         advanced();
@@ -421,11 +457,11 @@ public final class MainActivity extends Activity {
         row.addView(title, new LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f));
 
         FrameLayout fieldBox = new FrameLayout(this);
-        fieldBox.setBackground(Ui.rect(Ui.WELL, 0, 0, 24, this));
+        fieldBox.setBackground(Ui.rect(Ui.WELL, Ui.RULE, 1, 2, this));
         EditText field = new EditText(this);
         field.setSingleLine(true);
         field.setTextSize(14);
-        field.setTextColor(conf.accent);
+        field.setTextColor(Ui.TEXT);
         field.setIncludeFontPadding(false);
         field.setMinHeight(0);
         field.setMinimumHeight(0);
@@ -445,9 +481,9 @@ public final class MainActivity extends Activity {
         fieldBox.addView(field, inputLp);
 
         TextView unit = Ui.body(this, "dp");
-        unit.setTextColor(Ui.SUB);
+        unit.setTextColor(conf.accent);
         // Remove Ui.body()'s paragraph bottom padding; otherwise "dp" sits too high
-        // and its descenders/bottom pixels can be clipped inside the pill.
+        // and its descenders/bottom pixels can be clipped inside the compact field.
         unit.setIncludeFontPadding(false);
         unit.setPadding(0, 0, 0, 0);
         unit.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
@@ -498,7 +534,7 @@ public final class MainActivity extends Activity {
         FrameLayout hexBox = new FrameLayout(this);
         hexBox.setBackground(Ui.rect(Ui.WELL, Ui.RULE, 1, 2, this));
         TextView hexPrefix = Ui.body(this, "#");
-        hexPrefix.setTextColor(Ui.TEXT);
+        hexPrefix.setTextColor(conf.accent);
         // Ui.body() normally adds a large bottom padding for paragraph spacing.
         // This is a compact inline prefix, so remove that padding and centre its font box.
         hexPrefix.setIncludeFontPadding(false);
@@ -535,6 +571,7 @@ public final class MainActivity extends Activity {
         FrameLayout.LayoutParams hexLp = new FrameLayout.LayoutParams(-1, -1);
         hexBox.addView(hex, hexLp);
         hexColumn.addView(hexBox, new LinearLayout.LayoutParams(Ui.dp(this, 86), Ui.dp(this, 32)));
+        hexColumn.setTranslationX(-Ui.dp(this, 6));
         top.addView(hexColumn);
         c.addView(top);
 
@@ -1016,7 +1053,48 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if ((req != REQ_IMAGES && req != REQ_VIDEO) || res != RESULT_OK || data == null) return;
+
+        if (req == REQ_CAPTURE_FOLDER) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+
+            Uri tree = data.getData();
+
+            try {
+                String documentId = DocumentsContract.getTreeDocumentId(tree);
+                int separator = documentId.indexOf(':');
+
+                if (separator < 0
+                        || !documentId.substring(0, separator).equalsIgnoreCase("primary")) {
+                    Toast.makeText(this,
+                            "Please select a folder in internal shared storage",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+
+                String relative = documentId.substring(separator + 1);
+
+                if (relative.contains("..")) {
+                    Toast.makeText(this, "Invalid folder", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                String path = "/storage/emulated/0";
+                if (!relative.isEmpty()) path += "/" + relative;
+
+                Settings.setCapturePath(this, path);
+
+                Toast.makeText(this, "Save location updated", Toast.LENGTH_SHORT).show();
+                build();
+
+            } catch (RuntimeException e) {
+                Toast.makeText(this, "Couldn't read selected folder",
+                        Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+
+        if ((req != REQ_IMAGES && req != REQ_VIDEO)
+                || res != RESULT_OK || data == null) return;
         boolean video = req == REQ_VIDEO;
         List<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null) {
@@ -1046,6 +1124,106 @@ public final class MainActivity extends Activity {
                 fillThumbs();
             });
         });
+    }
+
+    // ---------------------------------------------------------------- screen capture
+
+    private void captureCard() {
+        LinearLayout c = section("Screen Capture");
+
+        TextView locationLabel = Ui.label(this, "Save Location");
+        c.addView(locationLabel);
+
+        FrameLayout locationBox = new FrameLayout(this);
+        locationBox.setBackground(Ui.rect(Ui.WELL, Ui.RULE, 1, 2, this));
+        TextView location = Ui.text(this, Settings.capturePath(this), 11, conf.accent, Ui.MONO);
+        location.setLetterSpacing(0.14f);
+        location.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        location.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 10), 0);
+        locationBox.addView(location, new FrameLayout.LayoutParams(-1, -1));
+        locationBox.setOnClickListener(v -> {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            try {
+                startActivityForResult(intent, REQ_CAPTURE_FOLDER);
+            } catch (RuntimeException e) {
+                Toast.makeText(this, "Couldn't open folder picker",
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+        LinearLayout.LayoutParams locationLp = new LinearLayout.LayoutParams(-1, Ui.dp(this, 36));
+        locationLp.topMargin = Ui.dp(this, 6);
+        c.addView(locationBox, locationLp);
+
+        LinearLayout resolutionRow = new LinearLayout(this);
+        resolutionRow.setOrientation(LinearLayout.HORIZONTAL);
+        resolutionRow.setGravity(Gravity.CENTER_VERTICAL);
+        resolutionRow.setPadding(0, Ui.dp(this, 12), 0, 0);
+        TextView resolutionLabel = Ui.label(this, "Resolution");
+        resolutionRow.addView(resolutionLabel, new LinearLayout.LayoutParams(0, Ui.dp(this, 30), 1f));
+        FrameLayout resolutionBox = new FrameLayout(this);
+        resolutionBox.setBackground(Ui.rect(Ui.WELL, Ui.RULE, 1, 2, this));
+        TextView resolution = Ui.text(this, new String[]{"Native", "1080p", "720p"}
+                [Settings.captureResolution(this)], 11, conf.accent, Ui.MONO);
+        resolution.setLetterSpacing(0.14f);
+        resolution.setGravity(Gravity.CENTER);
+        resolutionBox.addView(resolution, new FrameLayout.LayoutParams(-1, -1));
+        resolutionRow.addView(resolutionBox, new LinearLayout.LayoutParams(Ui.dp(this, 86), Ui.dp(this, 30)));
+        resolutionRow.setOnClickListener(v ->
+                new AlertDialog.Builder(this)
+                        .setTitle("Screen Recording Resolution")
+                        .setSingleChoiceItems(
+                                new String[]{"Native", "1080p", "720p"},
+                                Settings.captureResolution(this),
+                                (dialog, which) -> {
+                                    Settings.setCaptureResolution(this, which);
+                                    dialog.dismiss();
+                                    build();
+                                })
+                        .setNegativeButton("Cancel", null)
+                        .show());
+        c.addView(resolutionRow, new LinearLayout.LayoutParams(-1, Ui.dp(this, 46)));
+
+        int fps = Settings.captureFps(this);
+        LinearLayout frameRateRow = new LinearLayout(this);
+        frameRateRow.setOrientation(LinearLayout.HORIZONTAL);
+        frameRateRow.setGravity(Gravity.CENTER_VERTICAL);
+        frameRateRow.setPadding(0, Ui.dp(this, 8), 0, 0);
+        TextView frameRateLabel = Ui.label(this, "Frame Rate");
+        frameRateRow.addView(frameRateLabel, new LinearLayout.LayoutParams(0, Ui.dp(this, 30), 1f));
+        FrameLayout frameRateBox = new FrameLayout(this);
+        frameRateBox.setBackground(Ui.rect(Ui.WELL, Ui.RULE, 1, 2, this));
+        TextView frameRate = Ui.text(this, fps + "fps", 11, conf.accent, Ui.MONO);
+        frameRate.setLetterSpacing(0.14f);
+        frameRate.setGravity(Gravity.CENTER);
+        frameRateBox.addView(frameRate, new FrameLayout.LayoutParams(-1, -1));
+        frameRateRow.addView(frameRateBox, new LinearLayout.LayoutParams(Ui.dp(this, 86), Ui.dp(this, 30)));
+        frameRateRow.setOnClickListener(v -> {
+            String[] choices = {"24 FPS", "30 FPS", "60 FPS"};
+            int selected = fps == 24 ? 0 : fps == 60 ? 2 : 1;
+
+            new AlertDialog.Builder(this)
+                    .setTitle("Screen Recording Frame Rate")
+                    .setSingleChoiceItems(choices, selected, (dialog, which) -> {
+                        Settings.setCaptureFps(this,
+                                which == 0 ? 24 : which == 1 ? 30 : 60);
+                        dialog.dismiss();
+                        build();
+                    })
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        });
+        c.addView(frameRateRow, new LinearLayout.LayoutParams(-1, Ui.dp(this, 42)));
+
+        TextView note = Ui.body(this, "Choose where to save internal screenshots and screen records. "
+                + "Tapping Screenshot triggers system screenshot & Holding triggers "
+                + "internal screenshot, internal includes the sidebar.");
+        note.setTextSize(12);
+        note.setTextColor(Ui.FAINT);
+        note.setPadding(0, Ui.dp(this, 10), 0, 0);
+        c.addView(note);
     }
 
     private void messagesCard() {

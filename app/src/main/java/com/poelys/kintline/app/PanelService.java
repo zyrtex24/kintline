@@ -19,6 +19,7 @@ import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioManager;
+import android.media.MediaScannerConnection;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Handler;
@@ -67,6 +68,16 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     private String aodSent;
     private boolean renderQueued;
     private String downHit;
+    private boolean internalRecording;
+    private boolean longPressTriggered;
+
+    private final Runnable longPressAction = () -> {
+        if (downHit == null || renderer.pressed == null
+                || !downHit.equals(renderer.pressed)) return;
+
+        longPressTriggered = true;
+        fireLongPress(downHit);
+    };
     private String selectedNotif;
     private long lastConnected = SystemClock.uptimeMillis();
     private boolean lastScreenOn = true;
@@ -156,6 +167,69 @@ public final class PanelService extends Service implements EngineLink.Listener, 
         hot = pm.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE;
         main.postDelayed(idleCheck, IDLE_STOP_MS);
         main.postDelayed(ticker, 6000);
+    }
+
+    @Override
+    public void onStatus(String status) {
+        main.post(() -> {
+            if (status.startsWith("media:")) {
+                String data = status.substring("media:".length());
+                int separator = data.indexOf('|');
+            
+                if (separator > 0) {
+                    String mimeType = data.substring(0, separator);
+                    String path = data.substring(separator + 1);
+            
+                    MediaScannerConnection.scanFile(
+                            this,
+                            new String[]{path},
+                            new String[]{mimeType},
+                            (scannedPath, uri) -> {
+                                if (uri != null) {
+                                    android.util.Log.i(
+                                            "Kintline",
+                                            "Media indexed: " + scannedPath);
+                                } else {
+                                    android.util.Log.w(
+                                            "Kintline",
+                                            "Media scan failed: " + scannedPath);
+                                }
+                            }
+                    );
+                }
+            
+                return;
+            }
+            switch (status) {
+                case "recording_started":
+                    internalRecording = true;
+                    renderer.recording = true;
+                    captureHaptic("recording_started");
+                    break;
+    
+                case "recording_stopped":
+                    internalRecording = false;
+                    renderer.recording = false;
+                    captureHaptic("recording_stopped");
+                    break;
+    
+                case "screenshot_taken":
+                    captureHaptic("screenshot");
+                    break;
+    
+                case "recording_failed":
+                    internalRecording = false;
+                    renderer.recording = false;
+                    captureHaptic("failed");
+                    break;
+    
+                case "screenshot_failed":
+                    captureHaptic("failed");
+                    break;
+            }
+    
+            requestRender();
+        });
     }
 
     @Override
@@ -547,34 +621,57 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     @Override
     public void onTouch(int action, float x, float y) {
         if (renderer.editing) {
+            main.removeCallbacks(longPressAction);
             editTouch(action, x, y);
             return;
         }
+
         String hit = renderer.hitAt(x, y);
+
         switch (action) {
             case MotionEvent.ACTION_DOWN:
+                main.removeCallbacks(longPressAction);
                 downHit = hit;
+                longPressTriggered = false;
                 renderer.pressed = hit;
+
                 if (hit != null) {
                     haptic();
                     requestRender();
+
+                    if (hit.equals("screenshot")) {
+                        main.postDelayed(longPressAction, 550);
+                    }
                 }
                 break;
+
             case MotionEvent.ACTION_MOVE:
                 if (renderer.pressed != null && !renderer.pressed.equals(hit)) {
+                    main.removeCallbacks(longPressAction);
                     renderer.pressed = null;
                     requestRender();
                 }
                 break;
+
             case MotionEvent.ACTION_UP:
-                if (downHit != null && downHit.equals(hit) && renderer.pressed != null) fire(hit);
+                main.removeCallbacks(longPressAction);
+
+                if (!longPressTriggered && downHit != null
+                        && downHit.equals(hit) && renderer.pressed != null) {
+                    fire(downHit);
+                }
+
                 renderer.pressed = null;
                 downHit = null;
+                longPressTriggered = false;
                 requestRender();
                 break;
+
             default:
+                main.removeCallbacks(longPressAction);
                 renderer.pressed = null;
                 downHit = null;
+                longPressTriggered = false;
                 requestRender();
         }
     }
@@ -699,6 +796,13 @@ public final class PanelService extends Service implements EngineLink.Listener, 
 
     // ---------------------------------------------------------------- actions
 
+    private void fireLongPress(String id) {
+        if ("screenshot".equals(id)) {
+            link.action("capture-shot:" + Settings.capturePath(this));
+            requestRender();
+        }
+    }
+
     private void fire(String id) {
         if (id.startsWith("app:")) {
             open(id.substring(4));
@@ -759,6 +863,21 @@ public final class PanelService extends Service implements EngineLink.Listener, 
             case "voldown":
                 getSystemService(AudioManager.class).adjustStreamVolume(AudioManager.STREAM_MUSIC,
                         id.equals("volup") ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
+                break;
+            case "screenrecord":
+                if (internalRecording) {
+                    link.action(Proto.A_RECORD_STOP);
+                    internalRecording = false;
+                } else {
+                    String path = Settings.capturePath(this);
+                    int resolution = Settings.captureResolution(this);
+                    int fps = Settings.captureFps(this);
+
+                    link.action("record-start:" + path + "|" + resolution + "|" + fps);
+                    internalRecording = true;
+                }
+
+                requestRender();
                 break;
             default:
                 link.action(id); // back, home, recents, notifications, quicksettings, screenshot, lock
@@ -845,6 +964,50 @@ public final class PanelService extends Service implements EngineLink.Listener, 
         try {
             Vibrator v = getSystemService(Vibrator.class);
             if (v != null && v.hasVibrator()) v.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK));
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void captureHaptic(String action) {
+        try {
+            Vibrator v = getSystemService(Vibrator.class);
+            if (v == null || !v.hasVibrator()) return;
+    
+            long[] timings;
+            int[] amplitudes;
+    
+            switch (action) {
+                case "screenshot":
+                    // One firm pulse
+                    timings = new long[]{0, 110};
+                    amplitudes = new int[]{0, 220};
+                    break;
+    
+                case "recording_started":
+                    // Two distinct pulses
+                    timings = new long[]{0, 75, 90, 75};
+                    amplitudes = new int[]{0, 230, 0, 230};
+                    break;
+    
+                case "recording_stopped":
+                    // One longer pulse
+                    timings = new long[]{0, 190};
+                    amplitudes = new int[]{0, 255};
+                    break;
+    
+                case "failed":
+                    // Three short warning pulses
+                    timings = new long[]{0, 45, 55, 45, 55, 45};
+                    amplitudes = new int[]{0, 180, 0, 180, 0, 180};
+                    break;
+    
+                default:
+                    return;
+            }
+    
+            v.vibrate(VibrationEffect.createWaveform(
+                    timings, amplitudes, -1));
+    
         } catch (RuntimeException ignored) {
         }
     }

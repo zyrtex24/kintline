@@ -24,6 +24,7 @@ public final class EngineLink {
         default void onGeometry(Geometry g) {}
         default void onTouch(int action, float x, float y) {}
         default void onTurnedOff() {}
+        default void onStatus(String status) {}
     }
 
     /** What the engine told us about the strip. */
@@ -109,9 +110,11 @@ public final class EngineLink {
                 case Proto.TURNED_OFF:
                     main.post(listener::onTurnedOff);
                     break;
-                case Proto.STATUS:
-                    in.readUTF();
+                case Proto.STATUS: {
+                    String status = in.readUTF();
+                    main.post(() -> listener.onStatus(status));
                     break;
+                }
                 default:
                     throw new IOException("unknown message " + type);
             }

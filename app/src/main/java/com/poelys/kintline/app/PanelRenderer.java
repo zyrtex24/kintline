@@ -95,6 +95,7 @@ final class PanelRenderer {
     int battery = -1;
     boolean charging;
     boolean torchOn;
+    boolean recording;
     int tickerIndex;
     String pressed; // hit id under the finger
     /** 0..1 while the sidebar flashes for a new message. */
@@ -832,7 +833,8 @@ final class PanelRenderer {
 
     private void button(Canvas c, String id, RectF r, float size) {
         boolean down = id.equals(pressed);
-        boolean active = id.equals("torch") && torchOn;
+        boolean active = (id.equals("torch") && torchOn)
+                || (id.equals("screenrecord") && recording);
         pressedDisc(c, r, id);
         // Match the Player widget: show pause while media is playing, otherwise show play.
         String glyph = id.equals("playpause")

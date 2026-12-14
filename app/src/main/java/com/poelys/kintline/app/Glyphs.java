@@ -20,6 +20,7 @@ final class Glyphs {
             case "notifications": return "Notifications";
             case "quicksettings": return "Quick Settings";
             case "screenshot": return "Screenshot";
+            case "screenrecord": return "Screen Record";
             case "torch": return "Flashlight";
             case "playpause": return "Play / Pause";
             case "volup": return "Volume Up";
@@ -61,6 +62,11 @@ final class Glyphs {
             case "notifications": resource = R.drawable.button_notificationpanel; break;
             case "quicksettings": resource = R.drawable.button_qspanel; break;
             case "screenshot": resource = R.drawable.button_screenshot; break;
+            case "screenrecord":
+                resource = active
+                        ? R.drawable.button_screenrecordoff
+                        : R.drawable.button_screenrecordon;
+                break;
             case "torch": resource = active ? R.drawable.button_flashlighton : R.drawable.button_flashlightoff; break;
             case "qs_wifi_on": resource = R.drawable.qs_wifi_on; break;
             case "qs_wifi_off": resource = R.drawable.qs_wifi_off; break;

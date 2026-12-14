@@ -202,7 +202,7 @@ final class Ui {
     }
 
     /** A square, keyboard-accessible toggle with the same checked/listener behavior as a switch. */
-    static final class CustomSwitch  extends CompoundButton {
+    static final class CustomSwitch extends CompoundButton {
         private final Paint paint = new Paint();
         private final int accent;
         private final int accentOutline;
@@ -213,9 +213,9 @@ final class Ui {
             this.accentOutline = blendWithWhite(accent);
             setButtonDrawable((android.graphics.drawable.Drawable) null);
             setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-            setPadding(0, dp(c, 8), dp(c, 58), dp(c, 8));
-            setMinHeight(dp(c, 48));
-            setMinimumHeight(dp(c, 48));
+            setPadding(0, dp(c, 8), dp(c, 48), dp(c, 8));
+            setMinHeight(dp(c, 40));
+            setMinimumHeight(dp(c, 40));
             setClickable(true);
             setFocusable(true);
             paint.setStyle(Paint.Style.FILL);
@@ -233,7 +233,7 @@ final class Ui {
             float trackWidth = indicatorSize * 2f;
             float trackHeight = indicatorSize;
 
-            float right = getWidth() - dp(getContext(), 2);
+            float right = getWidth() - dp(getContext(), 14);
             float centerY = getHeight() / 2f;
 
             float left = right - trackWidth;
@@ -288,8 +288,8 @@ final class Ui {
         }
     }
 
-    static CustomSwitch  toggle(Context c, CharSequence s, boolean on, int accent) {
-        CustomSwitch  sw = new CustomSwitch (c, accent);
+    static CustomSwitch toggle(Context c, CharSequence s, boolean on, int accent) {
+        CustomSwitch sw = new CustomSwitch (c, accent);
         sw.setText(s.toString().toUpperCase());
         sw.setTextColor(SUB);
         sw.setTypeface(MONO);
