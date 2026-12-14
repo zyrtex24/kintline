@@ -1165,8 +1165,10 @@ public final class MainActivity extends Activity {
         resolutionRow.addView(resolutionLabel, new LinearLayout.LayoutParams(0, Ui.dp(this, 30), 1f));
         FrameLayout resolutionBox = new FrameLayout(this);
         resolutionBox.setBackground(Ui.rect(Ui.WELL, Ui.RULE, 1, 2, this));
-        TextView resolution = Ui.text(this, new String[]{"Native", "1080p", "720p"}
-                [Settings.captureResolution(this)], 11, conf.accent, Ui.MONO);
+        String[] resolutionChoices = {"Native", "1080p", "864p", "720p", "576p"};
+        int selectedResolution = Math.max(0, Math.min(4, Settings.captureResolution(this)));
+        TextView resolution = Ui.text(this, resolutionChoices[selectedResolution],
+                11, conf.accent, Ui.MONO);
         resolution.setLetterSpacing(0.14f);
         resolution.setGravity(Gravity.CENTER);
         resolutionBox.addView(resolution, new FrameLayout.LayoutParams(-1, -1));
@@ -1175,8 +1177,8 @@ public final class MainActivity extends Activity {
                 new AlertDialog.Builder(this)
                         .setTitle("Screen Recording Resolution")
                         .setSingleChoiceItems(
-                                new String[]{"Native", "1080p", "720p"},
-                                Settings.captureResolution(this),
+                                resolutionChoices,
+                                selectedResolution,
                                 (dialog, which) -> {
                                     Settings.setCaptureResolution(this, which);
                                     dialog.dismiss();
@@ -1186,7 +1188,14 @@ public final class MainActivity extends Activity {
                         .show());
         c.addView(resolutionRow, new LinearLayout.LayoutParams(-1, Ui.dp(this, 46)));
 
+        int[] fpsChoices = Settings.captureFpsOptions(this);
         int fps = Settings.captureFps(this);
+        boolean fpsAvailable = false;
+        for (int candidate : fpsChoices) if (candidate == fps) fpsAvailable = true;
+        if (!fpsAvailable) {
+            fps = fpsChoices[0];
+            Settings.setCaptureFps(this, fps);
+        }
         LinearLayout frameRateRow = new LinearLayout(this);
         frameRateRow.setOrientation(LinearLayout.HORIZONTAL);
         frameRateRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1201,14 +1210,18 @@ public final class MainActivity extends Activity {
         frameRateBox.addView(frameRate, new FrameLayout.LayoutParams(-1, -1));
         frameRateRow.addView(frameRateBox, new LinearLayout.LayoutParams(Ui.dp(this, 86), Ui.dp(this, 30)));
         frameRateRow.setOnClickListener(v -> {
-            String[] choices = {"24 FPS", "30 FPS", "60 FPS"};
-            int selected = fps == 24 ? 0 : fps == 60 ? 2 : 1;
+            int[] available = Settings.captureFpsOptions(this);
+            String[] choices = new String[available.length];
+            int selected = 0;
+            for (int i = 0; i < available.length; i++) {
+                choices[i] = available[i] + "fps";
+                if (available[i] == Settings.captureFps(this)) selected = i;
+            }
 
             new AlertDialog.Builder(this)
                     .setTitle("Screen Recording Frame Rate")
                     .setSingleChoiceItems(choices, selected, (dialog, which) -> {
-                        Settings.setCaptureFps(this,
-                                which == 0 ? 24 : which == 1 ? 30 : 60);
+                        Settings.setCaptureFps(this, available[which]);
                         dialog.dismiss();
                         build();
                     })

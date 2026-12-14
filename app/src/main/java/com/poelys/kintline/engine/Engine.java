@@ -431,8 +431,9 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
         placePanel(t, 0f);
         t.apply();
         sendGeometry();
-        // The back-gesture gap moves with the sidebar (right edge upright, left edge upside down,
-        // none sideways): put the user's setting back, then widen whichever side needs it now.
+        /** The back-gesture gap moves with the sidebar (right edge upright, left edge upside down,
+         *  none sideways): put the user's setting back, then widen whichever side needs it now.
+         */
         runAnim(() -> { // slow (reads SystemUI's dump): off the display thread
             boolean on;
             synchronized (lock) {
@@ -495,7 +496,8 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
             int resolution = Integer.parseInt(args.substring(secondLast + 1, last));
             int fps = Integer.parseInt(args.substring(last + 1));
     
-            if (fps != 24 && fps != 30 && fps != 60) fps = 30;
+            if (fps != 24 && fps != 30 && fps != 45
+                    && fps != 60 && fps != 90 && fps != 120) fps = 30;
     
             synchronized (lock) {
                 Recorder old = recorder;
@@ -507,32 +509,43 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
                 File output = captureOutput(directory, "kintline_srecorder", ".mp4");
     
                 Sys.Disp d = Sys.display();
+                /** Kintline reduces DisplayInfo.logicalWidth while its sidebar is active.
+                 *  The projection's layer stack still spans the complete oriented panel,
+                 *  so size the recorder from the full display mode instead.
+                 */
                 boolean sideways = (d.rotation & 1) == 1;
-    
-                int nativeW = sideways ? d.natH : d.natW;
-                int nativeH = sideways ? d.natW : d.natH;
-    
-                int targetLongEdge = resolution == 1 ? 1920
-                        : resolution == 2 ? 1280 : 0;
-    
-                int w = nativeW;
-                int h = nativeH;
-    
-                if (targetLongEdge > 0) {
-                    int currentLongEdge = Math.max(nativeW, nativeH);
-                    w = Math.round(nativeW * targetLongEdge / (float) currentLongEdge);
-                    h = Math.round(nativeH * targetLongEdge / (float) currentLongEdge);
+                int fullW = Math.max(2, sideways ? d.natH : d.natW);
+                int fullH = Math.max(2, sideways ? d.natW : d.natH);
+
+                int targetShortEdge = resolution == 1 ? 1080
+                        : resolution == 2 ? 864
+                        : resolution == 3 ? 720
+                        : resolution == 4 ? 576 : 0;
+
+                int w = fullW;
+                int h = fullH;
+
+                if (targetShortEdge > 0) {
+                    float scale = Math.min(1f,
+                            targetShortEdge / (float) Math.min(fullW, fullH));
+                    w = Math.round(fullW * scale);
+                    h = Math.round(fullH * scale);
                 }
-    
+
                 w = Math.max(2, w & ~1);
                 h = Math.max(2, h & ~1);
-    
+
+                Log.i("recording request: resolution=" + resolution
+                        + ", reducedLogical=" + d.logicalW + "x" + d.logicalH
+                        + ", fullPanel=" + fullW + "x" + fullH
+                        + ", encoder target=" + w + "x" + h + ", fps=" + fps);
+
                 Geometry.Proj projection = cur;
                 if (projection == null) {
                     projection = new Geometry.Proj(
                             d.rotation,
-                            new Rect(0, 0, d.logicalW, d.logicalH),
-                            new Rect(0, 0, nativeW, nativeH));
+                            new Rect(0, 0, fullW, fullH),
+                            new Rect(0, 0, w, h));
                 }
     
                 recorder = Recorder.start(

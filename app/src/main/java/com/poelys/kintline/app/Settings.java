@@ -6,6 +6,12 @@ package com.poelys.kintline.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.Point;
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
+import android.media.MediaFormat;
+import android.view.Display;
+import android.view.WindowManager;
 import android.graphics.ImageDecoder;
 import android.net.Uri;
 
@@ -91,7 +97,7 @@ public final class Settings {
 
     public static void setCaptureResolution(Context c, int value) {
         prefs(c).edit().putInt("capture_resolution",
-                Math.max(0, Math.min(2, value))).apply();
+                Math.max(0, Math.min(4, value))).apply();
     }
 
     public static int captureFps(Context c) {
@@ -99,9 +105,77 @@ public final class Settings {
     }
 
     public static void setCaptureFps(Context c, int value) {
-        if (value == 24 || value == 30 || value == 60) {
+        if (value == 24 || value == 30 || value == 45
+                || value == 60 || value == 90 || value == 120) {
             prefs(c).edit().putInt("capture_fps", value).apply();
         }
+    }
+
+    /** Frame rates the device advertises for AVC at the selected recording size. */
+    public static int[] captureFpsOptions(Context c) {
+        Point size = new Point();
+        try {
+            WindowManager wm = (WindowManager) c.getSystemService(Context.WINDOW_SERVICE);
+            Display display = wm.getDefaultDisplay();
+            display.getRealSize(size);
+        } catch (RuntimeException ignored) {
+        }
+        int w = Math.max(2, size.x);
+        int h = Math.max(2, size.y);
+        if (w == 2 && h == 2) {
+            android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+            w = Math.max(2, dm.widthPixels);
+            h = Math.max(2, dm.heightPixels);
+        }
+
+        int resolution = captureResolution(c);
+        int shortEdge = resolution == 1 ? 1080
+                : resolution == 2 ? 864
+                : resolution == 3 ? 720
+                : resolution == 4 ? 576 : 0;
+        if (shortEdge > 0) {
+            float scale = Math.min(1f, shortEdge / (float) Math.min(w, h));
+            w = Math.max(2, Math.round(w * scale) & ~1);
+            h = Math.max(2, Math.round(h * scale) & ~1);
+        } else {
+            w &= ~1;
+            h &= ~1;
+        }
+
+        int[] candidates = {24, 30, 45, 60, 90, 120};
+        java.util.ArrayList<Integer> supported = new java.util.ArrayList<>();
+        try {
+            MediaCodecInfo[] codecs = new MediaCodecList(MediaCodecList.ALL_CODECS).getCodecInfos();
+            for (int fps : candidates) {
+                boolean found = false;
+                for (MediaCodecInfo codec : codecs) {
+                    if (!codec.isEncoder()) continue;
+                    for (String type : codec.getSupportedTypes()) {
+                        if (!MediaFormat.MIMETYPE_VIDEO_AVC.equalsIgnoreCase(type)) continue;
+                        try {
+                            MediaCodecInfo.VideoCapabilities vc = codec
+                                    .getCapabilitiesForType(type).getVideoCapabilities();
+                            if (vc != null && (vc.areSizeAndRateSupported(w, h, fps)
+                                    || vc.areSizeAndRateSupported(h, w, fps))) {
+                                found = true;
+                                break;
+                            }
+                        } catch (RuntimeException ignored) {
+                        }
+                    }
+                    if (found) break;
+                }
+                if (found) supported.add(fps);
+            }
+        } catch (RuntimeException ignored) {
+        }
+
+        if (supported.isEmpty()) {
+            return new int[]{24, 30, 60};
+        }
+        int[] result = new int[supported.size()];
+        for (int i = 0; i < result.length; i++) result[i] = supported.get(i);
+        return result;
     }
 
     // Whether the Apps widget should display full-color launcher artwork or monochrome glyphs.

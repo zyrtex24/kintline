@@ -72,10 +72,10 @@ final class PanelRenderer {
     private static final float BASE_CELL = BASE_ICON / 0.6f;
     // Widget typography is calibrated once and is identical in portrait and landscape.
     private static final float CLOCK_TEXT = BASE_BAR * 0.30f;
-    private static final float DATE_TEXT = BASE_BAR * 0.17f;
-    private static final float BATTERY_TEXT = BASE_BAR * 0.15f;
+    private static final float DATE_TEXT = BASE_BAR * 0.20f;
+    private static final float BATTERY_TEXT = BASE_BAR * 0.20f;
     private static final float TICKER_TEXT = BASE_BAR * 0.20f;
-    private static final float SEPARATOR_STROKE = 3f;
+    private static final float SEPARATOR_STROKE = 4f;
 
     PanelRenderer(Context context) {
         resources = context.getResources();
@@ -424,9 +424,9 @@ final class PanelRenderer {
     /** Weighted expansion: keep the player useful without letting it consume notification space. */
     private static float flexWeight(String id) {
         switch (id) {
-            case "player": return 0.75f;
-            case "notifications":
-            case "space": return 1.0f;
+            case "player": return 1.0f;
+            case "notifications": return 1.0f
+            case "space": return 0.6f;
             default: return 0f;
         }
     }

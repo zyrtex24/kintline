@@ -640,7 +640,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
                     requestRender();
 
                     if (hit.equals("screenshot")) {
-                        main.postDelayed(longPressAction, 550);
+                        main.postDelayed(longPressAction, 300);
                     }
                 }
                 break;
