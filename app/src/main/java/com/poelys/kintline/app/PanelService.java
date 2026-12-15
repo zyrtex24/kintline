@@ -3,7 +3,6 @@
 
 package com.poelys.kintline.app;
 
-import android.app.ActivityOptions;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -154,8 +153,9 @@ public final class PanelService extends Service implements EngineLink.Listener, 
                 android.provider.Settings.System.getUriFor(android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE)}) {
             cr.registerContentObserver(u, false, tileObserver);
         }
-        // Heat guard: when Android says the phone is getting warm, stop the video and the message
-        // rotation until it cools down. The sidebar itself is mostly black, which costs nothing on OLED.
+        /** Heat guard: when Android says the phone is getting warm, stop the video and the message
+         *  rotation until it cools down. The sidebar itself is mostly black, which costs nothing on OLED.
+         */
         PowerManager pm = getSystemService(PowerManager.class);
         thermal = status -> {
             boolean h = status >= PowerManager.THERMAL_STATUS_MODERATE;
@@ -460,8 +460,9 @@ public final class PanelService extends Service implements EngineLink.Listener, 
             startFlash();
             return;
         }
-        // Screen off: flash as soon as it comes on. Turning it on ourselves is optional, and at most
-        // twice a minute so a busy group chat can't keep the screen (and the phone) warm.
+        /** Screen off: flash as soon as it comes on. Turning it on ourselves is optional, and at most
+         *  twice a minute so a busy group chat can't keep the screen (and the phone) warm.
+         */
         pendingFlashAt = now;
         if (Settings.wakeForMessages(this) && now - lastWake > 30_000) {
             lastWake = now;
@@ -552,8 +553,9 @@ public final class PanelService extends Service implements EngineLink.Listener, 
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         boolean connected = link != null && link.connected();
         boolean on = conf != null && conf.enabled;
-        // Android 13+ shows this only if notifications are allowed, and Kintline never asks for that,
-        // so normally nobody sees it. It exists because a foreground service must have one.
+        /** Android 13+ shows this only if notifications are allowed, and Kintline never asks for that,
+         *  so normally nobody sees it. It exists because a foreground service must have one.
+         */
         String text = !connected ? "Waiting for the engine" : on ? "Sidebar is on" : "Sidebar is off";
         return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(com.poelys.kintline.R.drawable.ic_stat)
@@ -909,54 +911,12 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     }
 
     private void openNotification(String key) {
-        for (NotifListener.Item item : renderer.notifications) {
-            if (!item.key.equals(key)) continue;
+        if (key == null || key.isEmpty()) return;
 
-            PendingIntent intent = NotifListener.activeContentIntent(key);
-
-            if (intent == null) {
-                android.util.Log.w(
-                        "Kintline",
-                        "No active contentIntent for notification: " + item.pkg
-                );
-                return;
-            }
-
-            try {
-                ActivityOptions options = ActivityOptions.makeBasic();
-
-                if (Build.VERSION.SDK_INT >= 34) {
-                    options.setPendingIntentBackgroundActivityStartMode(
-                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                    );
-                }
-
-                intent.send(
-                        this, 0, null, null, null, null, options.toBundle()
-                );
-                
-                // Only dismiss after the notification intent was sent successfully.
-                NotifListener.dismissNotification(key);
-
-            } catch (PendingIntent.CanceledException e) {
-                android.util.Log.w(
-                        "Kintline",
-                        "Notification PendingIntent cancelled; launching app: "
-                                + item.pkg
-                );
-
-                // Use Kintline's existing root-based app launcher.
-                open(item.pkg);
-
-            } catch (RuntimeException e) {
-                android.util.Log.e(
-                        "Kintline",
-                        "Could not open notification from " + item.pkg,
-                        e
-                );
-            }
-
-            return;
+        if (link != null && link.connected()) {
+            link.action(Proto.A_NOTIFICATION + key);
+        } else {
+            android.util.Log.w("Kintline", "Cannot open notification: root engine is disconnected");
         }
     }
 

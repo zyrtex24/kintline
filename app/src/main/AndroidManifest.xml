@@ -38,6 +38,16 @@
         </activity>
 
         <activity
+            android:name=".app.NotificationLaunchActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTop"
+            android:taskAffinity="com.poelys.kintline.notification"
+            android:theme="@style/Theme.Kintline.NotificationDispatcher" />
+
+        <activity
             android:name=".app.CustomizeActivity"
             android:exported="false"
             android:label="Customize" />

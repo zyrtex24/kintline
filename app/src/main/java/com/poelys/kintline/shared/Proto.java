@@ -71,6 +71,8 @@ public final class Proto {
     public static final String A_RECORD_STOP = "record-stop";
     /** "launch:" + package name. */
     public static final String A_LAUNCH = "launch:";
+    /** "notification:" + notification key: ask the root engine to open the visible dispatcher. */
+    public static final String A_NOTIFICATION = "notification:";
     /** "qs:" + tile + ":on" or ":off": a quick setting the app may not change itself (see Engine.quickSetting). */
     public static final String A_QS = "qs:";
     /** Turn the screen on, so the sidebar can flash for a message that came in while it was off. */

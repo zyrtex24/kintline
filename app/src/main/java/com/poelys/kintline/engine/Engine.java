@@ -1179,6 +1179,25 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
                 }
                 if (a.startsWith(Proto.A_QS)) {
                     quickSetting(a.substring(Proto.A_QS.length()));
+                } else if (a.startsWith(Proto.A_NOTIFICATION)) {
+                    String key = a.substring(Proto.A_NOTIFICATION.length());
+                    if (!key.isEmpty() && key.length() <= 4096) {
+                        new Thread(() -> {
+                            String component = Conf.PACKAGE + "/.app.NotificationLaunchActivity";
+                            String output = Sys.exec(
+                                    "am", "start", "--user", "0", "-n", component,
+                                    "--es", "notification_key", key
+                            );
+                            if (output.startsWith("error:") || output.contains("Error:")
+                                    || output.contains("Exception")) {
+                                Log.w("Could not start notification dispatcher for key " + key + "\n" + output);
+                            } else {
+                                Log.i("Started notification dispatcher for key " + key + "\n" + output);
+                            }
+                        }, "notification-dispatcher").start();
+                    } else {
+                        Log.w("Ignored invalid notification key");
+                    }
                 } else if (a.startsWith(Proto.A_LAUNCH)) {
                     String pkg = a.substring(Proto.A_LAUNCH.length());
                     if (pkg.matches("[A-Za-z0-9_.]+")) {
