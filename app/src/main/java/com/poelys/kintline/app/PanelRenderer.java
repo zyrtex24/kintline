@@ -75,7 +75,7 @@ final class PanelRenderer {
     private static final float DATE_TEXT = BASE_BAR * 0.20f;
     private static final float BATTERY_TEXT = BASE_BAR * 0.20f;
     private static final float TICKER_TEXT = BASE_BAR * 0.20f;
-    private static final float SEPARATOR_STROKE = 4f;
+    private static final float LINE_STROKE = 4f;
 
     PanelRenderer(Context context) {
         resources = context.getResources();
@@ -454,8 +454,8 @@ final class PanelRenderer {
 
         float totalGap = 0f;
         for (int i = 0; i < n - 1; i++) {
-            boolean leftSep = blocks.get(i).equals("separator");
-            boolean rightSep = blocks.get(i + 1).equals("separator");
+            boolean leftSep = blocks.get(i).equals("line");
+            boolean rightSep = blocks.get(i + 1).equals("line");
 
             totalGap += (!leftSep && !rightSep)
                     ? preferredGap
@@ -491,8 +491,8 @@ final class PanelRenderer {
             pos += l;
 
             if (i < n - 1) {
-                boolean leftSep = id.equals("separator");
-                boolean rightSep = blocks.get(i + 1).equals("separator");
+                boolean leftSep = id.equals("line");
+                boolean rightSep = blocks.get(i + 1).equals("line");
 
                 pos += (!leftSep && !rightSep)
                         ? gap
@@ -583,7 +583,7 @@ final class PanelRenderer {
                     : text(Math.max(1f, DATE_TEXT + clockAdjustment), accent, false).measureText("WWW 00");
             case "battery": return v ? Math.max(1f, BATTERY_TEXT + batteryAdjustment) * 1.8f
                     : text(Math.max(1f, BATTERY_TEXT + batteryAdjustment), accent, false).measureText("!100%");
-            case "separator": return editing ? 8f : SEPARATOR_STROKE;
+            case "line": return editing ? 8f : LINE_STROKE;
             case "player": return v
                     ? Math.max(1f, BASE_BAR * 0.24f + playerTextAdjustment) * 2f
                             + BASE_BAR * 0.15f + BASE_BAR * 0.8f + BASE_BAR * 0.12f + BASE_CELL * 3f
@@ -614,7 +614,7 @@ final class PanelRenderer {
             case "apps":
             case "tiles":
             case "buttons": list(c, id, r, v, listScale); break;
-            case "separator": separator(c, r, v); break;
+            case "line": line(c, r, v); break;
             default: break; // space
         }
     }
@@ -622,10 +622,10 @@ final class PanelRenderer {
     // ---------------------------------------------------------------- blocks
 
     /** A hairline divider between neighbouring widgets; it occupies only its stroke width. */
-    private void separator(Canvas c, RectF r, boolean v) {
+    private void line(Canvas c, RectF r, boolean v) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(midInk());
-        p.setStrokeWidth(SEPARATOR_STROKE);
+        p.setStrokeWidth(LINE_STROKE);
         p.setStrokeCap(Paint.Cap.SQUARE);
         if (v) {
             float inset = r.width() * 0.22f;

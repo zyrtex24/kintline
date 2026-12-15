@@ -194,7 +194,7 @@ public final class MainActivity extends Activity {
         advanced();
 
         TextView foot = Ui.mono(this,
-                "KINTLINE " + version() + " · OPEN SOURCE · BY POELYS",
+                "KINTLINE " + version() + " • OPEN SOURCE • BY POELYS",
                 10, Ui.FAINT);
         foot.setLetterSpacing(0.16f);
         foot.setPadding(0, Ui.dp(this, 8), 0, 0);
@@ -393,11 +393,11 @@ public final class MainActivity extends Activity {
         String layout = Settings.layout(this);
         String theme = Settings.LAYOUT_CUSTOM.equals(layout) ? "Custom layout" : Character.toUpperCase(layout.charAt(0)) + layout.substring(1);
         c.addView(Ui.label(this, theme));
-        TextView list = Ui.text(this, names.isEmpty() ? "Empty" : String.join(" · ", names), 15, Ui.TEXT, Ui.SANS);
-        list.setPadding(0, 0, 0, Ui.dp(this, 16));
+        TextView list = Ui.text(this, names.isEmpty() ? "Empty" : String.join(" • ", names), 11, conf.accent, Ui.SANS);
+        list.setPadding(0, 0, 0, Ui.dp(this, 12));
         c.addView(list);
         c.addView(Ui.button(this, "Customize Widgets", conf.accent, true, v -> startActivity(new Intent(this, CustomizeActivity.class))));
-        c.addView(Ui.gap(this, 14));
+        c.addView(Ui.gap(this, 12));
         Ui.CustomSwitch aod = Ui.toggle(this, "Dim sidebar on AOD", conf.aod, conf.accent);
         aod.setLetterSpacing(0.14f);
         aod.setOnCheckedChangeListener((v, on) ->
@@ -1318,7 +1318,7 @@ public final class MainActivity extends Activity {
         String head, s;
         int lamp;
         if (!engineAlive && BootReceiver.screenLeftNarrowed(this)) {
-            head = "ENGINE OFF · SCREEN STILL NARROWED";
+            head = "ENGINE OFF • SCREEN STILL NARROWED";
             s = "The engine stopped while the sidebar was on. Start it again to restore the screen.";
             lamp = 0xFFFF3B30;
         } else if (!engineAlive) {
@@ -1326,19 +1326,19 @@ public final class MainActivity extends Activity {
             s = "Press the Start button below.";
             lamp = 0xFFFF3B30;
         } else if (!conf.isConfigured()) {
-            head = "ENGINE ON · NOT CALIBRATED";
+            head = "ENGINE ON • NOT CALIBRATED";
             s = "Enable Sidebar to calibrate.";
             lamp = 0xFFFFC23D;
         } else if (!conf.enabled) {
-            head = "ENGINE ON · SIDEBAR OFF";
+            head = "ENGINE ON • SIDEBAR OFF";
             s = "The screen is its normal size.";
             lamp = 0xFFFFC23D;
         } else if (g != null && !g.shiftOn) {
-            head = "ENGINE ON · PAUSED";
+            head = "ENGINE ON • PAUSED";
             s = "Full-width keyboard is up.";
             lamp = conf.accent;
         } else {
-            head = "ENGINE ON · SIDEBAR ON";
+            head = "ENGINE ON • SIDEBAR ON";
             s = "Everything is running.";
             lamp = conf.accent;
         }

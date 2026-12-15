@@ -212,7 +212,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
     private void themeSection() {
         LinearLayout c = section("Start from");
         String layout = Settings.layout(this);
-        String[] names = {"Classic", "Player", "Apps", "Quick"};
+        String[] names = {"Classic", "Player", "Apps", "Quick", "Full"};
         int sel = java.util.Arrays.asList(Settings.LAYOUTS).indexOf(layout);
         c.addView(Ui.choices(this, names, sel, conf.accent, i -> {
             Settings.applyPreset(this, Settings.LAYOUTS[i]);
@@ -236,7 +236,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
         hs.setHorizontalScrollBarEnabled(false);
         LinearLayout row = Ui.row(this);
         for (String id : Settings.ALL_BLOCKS) {
-            if (blocks.contains(id) && !id.equals("space") && !id.equals("separator")) continue;
+            if (blocks.contains(id) && !id.equals("space") && !id.equals("line")) continue;
             row.addView(Ui.button(this, "+ " + Settings.blockLabel(id), conf.accent, false, v -> {
                 List<String> now = Settings.blocks(this);
                 int at = selected >= 0 && selected < now.size() ? selected + 1 : now.size();
@@ -257,10 +257,10 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
         c.addView(hs);
     }
 
-    /** Saved a change: redraw the sidebar and this page. */
+    /** Saved a change: redraw the sidebar & the page. */
     private void changed() {
         PanelService.refresh(this);
-        //build();
+        build();
     }
 
     // ---------------------------------------------------------------- the chosen block
@@ -290,7 +290,7 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
             case "apps": appsOptions(c); break;
             case "tiles": tilesOptions(c); break;
             case "buttons": buttonsOptions(c); break;
-            case "separator": c.addView(Ui.body(this, "A thin line, a nice compact separator.")); break;
+            case "line": c.addView(Ui.body(this, "A thin line, a nice separator.")); break;
             default: c.addView(Ui.body(this, "Empty room. Put it between blocks to push them apart."));
         }
         c.addView(Ui.gap(this, 16));

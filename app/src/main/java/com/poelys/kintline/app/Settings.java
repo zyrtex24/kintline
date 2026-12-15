@@ -36,7 +36,7 @@ public final class Settings {
     public static final String[] ALL_BUTTONS = {
             "back", "home", "recents", "notifications", "quicksettings","screenshot",
             "screenrecord","playpause", "volup", "voldown", "lock"};
-    private static final String DEFAULT_BUTTONS = "home,recents,notifications,screenshot";
+    private static final String DEFAULT_BUTTONS = "notifications,home,recents,screenshot";
 
     /** Line green, paper white, signal orange, amber, ice blue, alarm red. */
     public static final int[] ACCENTS = {0xFF39FF5A, 0xFFEDEDED, 0xFFFF6B1A, 0xFFFFC23D, 0xFF5CD6FF, 0xFFFF3B30};
@@ -79,7 +79,7 @@ public final class Settings {
     // ---------------------------------------------------------------- screen capture
 
     private static final String DEFAULT_CAPTURE_PATH =
-        "/storage/emulated/0/Movies/Kintline";
+        "/storage/emulated/0/Pictures/Kintline";
 
     public static String capturePath(Context c) {
         return prefs(c).getString("capture_path", DEFAULT_CAPTURE_PATH);
@@ -254,8 +254,8 @@ public final class Settings {
     // ---------------------------------------------------------------- sidebar themes
 
     /** What the sidebar is: clock and buttons, a music player, app shortcuts, or quick settings. */
-    public static final String LAYOUT_CLASSIC = "classic", LAYOUT_PLAYER = "player", LAYOUT_APPS = "apps", LAYOUT_QUICK = "quick";
-    public static final String[] LAYOUTS = {LAYOUT_CLASSIC, LAYOUT_PLAYER, LAYOUT_APPS, LAYOUT_QUICK};
+    public static final String LAYOUT_CLASSIC = "classic", LAYOUT_PLAYER = "player", LAYOUT_APPS = "apps", LAYOUT_QUICK = "quick", LAYOUT_FULL = "full";
+    public static final String[] LAYOUTS = {LAYOUT_CLASSIC, LAYOUT_PLAYER, LAYOUT_APPS, LAYOUT_QUICK, LAYOUT_FULL};
 
     public static String layout(Context c) {
         String l = prefs(c).getString("layout", LAYOUT_CLASSIC);
@@ -263,7 +263,7 @@ public final class Settings {
     }
 
     /** The blocks a sidebar can be built from. */
-    public static final String[] ALL_BLOCKS = {"clock", "date", "battery", "notifications", "player", "apps", "tiles", "buttons", "separator", "space"};
+    public static final String[] ALL_BLOCKS = {"clock", "date", "battery", "notifications", "player", "apps", "tiles", "buttons", "line", "space"};
     public static final String LAYOUT_CUSTOM = "custom";
 
     public static String blockLabel(String id) {
@@ -271,12 +271,12 @@ public final class Settings {
             case "clock": return "Clock";
             case "date": return "Date";
             case "battery": return "Battery";
-            case "notifications": return "Messages";
+            case "notifications": return "Notif";
             case "player": return "Player";
             case "apps": return "Apps";
-            case "tiles": return "Quick settings";
+            case "tiles": return "QS Tiles";
             case "buttons": return "Buttons";
-            case "separator": return "Separator";
+            case "line": return "Line";
             case "space": return "Space";
             default: return id;
         }
@@ -288,7 +288,8 @@ public final class Settings {
             case LAYOUT_PLAYER: return "clock,date,battery,space,player";
             case LAYOUT_APPS: return "clock,date,battery,space,apps";
             case LAYOUT_QUICK: return "clock,date,battery,space,tiles";
-            default: return "clock,date,battery,notifications,buttons";
+            case LAYOUT_FULL: return "notifications,line,clock,date,battery,line,player,line,tiles,line,buttons,line,apps,line";
+            default: return "clock,date,battery,player,buttons";
         }
     }
 
@@ -315,7 +316,7 @@ public final class Settings {
 
     public static final String[] ALL_TILES = {
             "wifi", "bluetooth", "data", "airplane", "location", "dnd", "rotate", "saver", "autobright", "torch"};
-    private static final String DEFAULT_TILES = "wifi,bluetooth,data,location,torch";
+    private static final String DEFAULT_TILES = "airplane,data,wifi,bluetooth,location,torch";
 
     public static List<String> tiles(Context c) {
         SharedPreferences p = prefs(c);
@@ -325,11 +326,6 @@ public final class Settings {
             if (Arrays.asList(ALL_TILES).contains(t) && !out.contains(t)) {
                 out.add(t);
             }
-        }
-
-        // Remove Screenshot from existing users' saved Quick Settings too.
-        if (out.remove("screenshot")) {
-            p.edit().putString("tiles", String.join(",", out)).apply();
         }
 
         return out;
