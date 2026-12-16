@@ -16,7 +16,10 @@ import android.os.Handler;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Follows whatever is playing, for the Player theme. Android lets a notification listener see media
@@ -32,6 +35,8 @@ final class MediaWatch implements MediaSessionManager.OnActiveSessionsChangedLis
     private final Sink sink;
     private MediaSessionManager msm;
     private MediaController ctl;
+    private final List<MediaController> sessions = new ArrayList<>();
+    private final Map<MediaController, MediaController.Callback> callbacks = new HashMap<>();
     private boolean started;
     private boolean requested;
     private final Runnable retry = this::tryStart;
@@ -84,52 +89,91 @@ final class MediaWatch implements MediaSessionManager.OnActiveSessionsChangedLis
             } catch (RuntimeException ignored) {
             }
         }
+        sessions.clear();
+        for (Map.Entry<MediaController, MediaController.Callback> entry : callbacks.entrySet()) {
+            entry.getKey().unregisterCallback(entry.getValue());
+        }
+        callbacks.clear();
         use(null);
     }
 
     @Override
     public void onActiveSessionsChanged(List<MediaController> list) {
-        MediaController pick = null;
-        if (list != null) {
-            for (MediaController m : list) {
-                PlaybackState s = m.getPlaybackState();
-                if (s != null && isPlaying(s)) {
-                    pick = m;
-                    break;
-                }
+        List<MediaController> updated = list == null
+                ? new ArrayList<>() : new ArrayList<>(list);
+
+        // Keep a callback on every active session, not just the one currently displayed.
+        for (MediaController old : new ArrayList<>(sessions)) {
+            if (!updated.contains(old)) {
+                MediaController.Callback callback = callbacks.remove(old);
+                if (callback != null) old.unregisterCallback(callback);
             }
-            if (pick == null && !list.isEmpty()) pick = list.get(0);
+        }
+        for (MediaController current : updated) {
+            if (!callbacks.containsKey(current)) {
+                MediaController.Callback callback = callbackFor(current);
+                callbacks.put(current, callback);
+                current.registerCallback(callback, h);
+            }
+        }
+        sessions.clear();
+        sessions.addAll(updated);
+        selectSession();
+    }
+
+    /** Prefer active playback; retain the current session if all sessions are paused. */
+    private void selectSession() {
+        MediaController pick = null;
+        for (MediaController session : sessions) {
+            PlaybackState state = session.getPlaybackState();
+            if (state != null && isPlaying(state)) {
+                pick = session;
+                break;
+            }
+        }
+
+        if (pick == null && ctl != null && sessions.contains(ctl)) {
+            pick = ctl;
+        }
+        if (pick == null && !sessions.isEmpty()) {
+            pick = sessions.get(0);
         }
         use(pick);
     }
 
     private void use(MediaController m) {
-        if (ctl != null && m != null && ctl.getSessionToken().equals(m.getSessionToken())) {
+        if (ctl == m || (ctl != null && m != null
+                && ctl.getSessionToken().equals(m.getSessionToken()))) {
             publish();
             return;
         }
-        if (ctl != null) ctl.unregisterCallback(cb);
         ctl = m;
-        if (ctl != null) ctl.registerCallback(cb, h);
+        lastArtSource = null;
+        lastArt = null;
         publish();
     }
 
-    private final MediaController.Callback cb = new MediaController.Callback() {
-        @Override
-        public void onPlaybackStateChanged(PlaybackState state) {
-            publish();
-        }
+    private MediaController.Callback callbackFor(MediaController owner) {
+        return new MediaController.Callback() {
+            @Override
+            public void onPlaybackStateChanged(PlaybackState state) {
+                selectSession();
+            }
 
-        @Override
-        public void onMetadataChanged(MediaMetadata metadata) {
-            publish();
-        }
+            @Override
+            public void onMetadataChanged(MediaMetadata metadata) {
+                if (ctl == owner) publish();
+            }
 
-        @Override
-        public void onSessionDestroyed() {
-            use(null);
-        }
-    };
+            @Override
+            public void onSessionDestroyed() {
+                MediaController.Callback callback = callbacks.remove(owner);
+                if (callback != null) owner.unregisterCallback(callback);
+                sessions.remove(owner);
+                selectSession();
+            }
+        };
+    }
 
     private Bitmap lastArtSource, lastArt;
 

@@ -633,6 +633,7 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
 
     /** Starts the app's panel service if nobody is connected (it draws the sidebar's content). */
     private void kickApp() {
+        if (!conf.enabled || !conf.isConfigured()) return;
         long now = SystemClock.uptimeMillis();
         if (link.connected() || now - lastAppKick < 60_000) return;
         lastAppKick = now;

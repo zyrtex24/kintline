@@ -22,6 +22,7 @@ import android.os.VibrationEffect;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -68,7 +69,7 @@ public final class MainActivity extends Activity {
     private TextView status;
     private Ui.CustomSwitch enabledSwitch;
     private LinearLayout bgThumbs;
-    private SeekBar bgPos;
+    private Slider bgPos;
     private TextView notifAccess;
 
     @Override
@@ -1417,29 +1418,119 @@ public final class MainActivity extends Activity {
         void set(int v);
     }
 
-    private SeekBar slider(int value, int max, IntSink sink, IntSink onRelease) {
-        SeekBar s = new SeekBar(this);
-        s.setMax(max);
-        s.setProgress(value);
-        s.setProgressTintList(android.content.res.ColorStateList.valueOf(conf.accent));
-        s.setThumbTintList(android.content.res.ColorStateList.valueOf(conf.accent));
-        s.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.EDGE));
-        s.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 16));
-        s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar sb, int v, boolean fromUser) {
-                if (fromUser) sink.set(v);
+    private Slider slider(int value, int max, IntSink sink, IntSink onRelease) {
+        return new Slider(value, max, sink, onRelease);
+    }
+
+    /**
+     * Custom background slider. The square thumb is kept fully inside the view at
+     * both endpoints, unlike the platform SeekBar thumb which can be clipped.
+     */
+    private final class Slider extends View {
+        private final int max;
+        private final IntSink sink;
+        private final IntSink onRelease;
+        private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float thumbSize;
+        private final float trackHeight;
+        private int progress;
+        private boolean tracking;
+
+        Slider(int value, int max, IntSink sink, IntSink onRelease) {
+            super(MainActivity.this);
+            this.max = Math.max(1, max);
+            this.progress = Math.max(0, Math.min(this.max, value));
+            this.sink = sink;
+            this.onRelease = onRelease;
+            thumbSize = Ui.dp(MainActivity.this, 12);
+            trackHeight = Math.max(1f, Ui.dp(MainActivity.this, 2));
+            trackPaint.setStrokeWidth(trackHeight);
+            trackPaint.setStrokeCap(Paint.Cap.SQUARE);
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            setContentDescription("Slider");
+        }
+
+        // Programmatic equivalent of SeekBar.setProgress(); does not invoke
+        // the user-change callback, matching the old widget's behavior.
+        void setProgress(int value) {
+            progress = Math.max(0, Math.min(max, value));
+            invalidate();
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int desiredHeight = Ui.dp(MainActivity.this, 52);
+            int height = resolveSize(desiredHeight, heightMeasureSpec);
+            int width = MeasureSpec.getSize(widthMeasureSpec);
+            setMeasuredDimension(width, height);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float half = thumbSize / 2f;
+            float left = half;
+            float right = Math.max(left, getWidth() - half);
+            float cy = getHeight() / 2f;
+            float fraction = progress / (float) max;
+            float thumbX = left + (right - left) * fraction;
+
+            trackPaint.setColor(Ui.EDGE);
+            canvas.drawRect(left, cy - trackHeight / 2f,
+                    right, cy + trackHeight / 2f, trackPaint);
+
+            trackPaint.setColor(conf.accent);
+            if (thumbX > left) {
+                canvas.drawRect(left, cy - trackHeight / 2f,
+                        thumbX, cy + trackHeight / 2f, trackPaint);
             }
 
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) {}
+            thumbPaint.setColor(conf.accent);
+            canvas.drawRect(thumbX - half, cy - half,
+                    thumbX + half, cy + half, thumbPaint);
+        }
 
-            @Override
-            public void onStopTrackingTouch(SeekBar sb) {
-                if (onRelease != null) onRelease.set(sb.getProgress());
+        private void updateFromTouch(float x) {
+            float half = thumbSize / 2f;
+            float left = half;
+            float right = Math.max(left, getWidth() - half);
+            float fraction = right == left ? 0f
+                    : Math.max(0f, Math.min(1f, (x - left) / (right - left)));
+            int next = Math.round(fraction * max);
+            if (next != progress) {
+                progress = next;
+                sink.set(progress);
+                invalidate();
             }
-        });
-        return s;
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    tracking = true;
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    updateFromTouch(event.getX());
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (tracking) updateFromTouch(event.getX());
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (tracking && onRelease != null) onRelease.set(progress);
+                    tracking = false;
+                    performClick();
+                    return true;
+            }
+            return true;
+        }
+
+        @Override
+        public boolean performClick() {
+            super.performClick();
+            return true;
+        }
     }
 
     private String version() {

@@ -14,27 +14,27 @@ import android.graphics.Point;
 import android.hardware.display.DisplayManager;
 import android.view.Display;
 
-import com.poelys.kintline.shared.Conf;
-
-/** After a restart, restart the configured engine with root or warn if the screen stayed narrowed. */
+/** After a restart, stop the engine and restore the normal display without reopening the sidebar. */
 public final class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent intent) {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
-        Starter.writeScript(c); // the APK path changes with updates; keep start.sh current
-        Conf conf = Settings.conf(c);
-        if (Starter.hasRoot() && conf.enabled && conf.isConfigured()) {
-            PendingResult r = goAsync();
-            new Thread(() -> {
-                Starter.startWithRoot(c);
-                r.finish();
-            }).start();
-            return;
-        }
         PendingResult r = goAsync();
         new Thread(() -> {
-            // Narrowed with no engine running means a restart cut the strip off mid-use.
-            if (screenLeftNarrowed(c) && !EngineLink.alive(conf)) notifyNarrowed(c);
+            try {
+                String command = "PIDS=$(pidof kintline_engine); "
+                        + "if [ -n \"$PIDS\" ]; then kill -KILL $PIDS 2>/dev/null; fi; "
+                        + "if [ -f /data/local/tmp/kintline-undo.sh ]; then "
+                        + "sh /data/local/tmp/kintline-undo.sh && rm -f /data/local/tmp/kintline-undo.sh; "
+                        + "fi";
+                Process p = new ProcessBuilder("su", "-c", command).redirectErrorStream(true).start();
+                p.getInputStream().readAllBytes();
+                p.waitFor();
+            } catch (Exception e) {
+                android.util.Log.w("Kintline", "boot recovery failed", e);
+            }
+            // A reboot is a deliberate recovery boundary: never restart the engine here.
+            if (screenLeftNarrowed(c) && !EngineLink.alive(Settings.conf(c))) notifyNarrowed(c);
             r.finish();
         }).start();
     }
