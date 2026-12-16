@@ -15,6 +15,10 @@ strip with a clock, battery, your notifications and quick buttons.
 │ ⏻││                 │
 └──┴┴─────────────────┘
 ```
+<p align="center">
+  <img src="docs/media/kintline.svg" alt="kintline" width="560">
+</p>
+
 
 - Works on the **whole OS**: home screen, apps, lock screen, notifications, keyboard.
 - **Left, right, top or bottom** edge, and one line or several lines side by side.
