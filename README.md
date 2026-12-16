@@ -29,7 +29,7 @@ Package: `com.poelys.kintline` · Android 11 (API 30) or newer · Licence: Apach
 
 ---
 
-## Setup (5 minutes)
+## Setup
 
 ### 1. Install
 
@@ -42,18 +42,15 @@ connects to the app through a local abstract Unix-domain socket. USB debugging, 
 ADB will **not** work due to SELinux enforcements.
 
 1. Make sure your device is rooted and has a root manager such as Magisk or KernelSU installed.
-2. Tap **Root not Available** to request root, If nothing happens, either your phone is not rooted
+2. Tap **GET ROOT ACCESS** to request root, If nothing happens, either your phone is not rooted
    or you need to manually allow it from your manager app.
-3. Tap **Start with Root**. The engine starts and the app's status changes to **ENGINE ON**.
-4. Enable **Strip on**, the Calibration screen opens on first launch, once calibrated it starts without
+3. Tap **START**. The engine starts and the app's status changes to **ENGINE ON**.
+4. Flip the **ENABLE SIDEBAR** toggle, the Calibration screen opens on first launch, once calibrated it starts without
    needing another calibration.
 
-Once root permission has been granted, Kintline starts the engine automatically after each reboot
-when **Strip on** is enabled and the line has been calibrated.
+### 3. (Re)Calibrate
 
-### 3. Calibrate
-
-Tap **Calibrate**. The screen goes back to its normal size and shows two markers:
+Tap **Recalibrate** (or **Calibrate** if first time). The screen goes back to its normal size and shows two markers:
 
 1. Pick the edge your line is near: **Left**, **Right**, **Top** or **Bottom**.
 2. Drag the **white** marker onto the **first** column of the line and the **orange** marker onto
@@ -84,9 +81,9 @@ the very next pixel.
 | What you want | How |
 |---|---|
 | Turn the strip off now | Hold the **power symbol** at the end of the strip for about a second |
-| Turn it off from the app | The **Strip on** switch |
-| Stop the engine completely | App → **Stop the engine** |
-| Restore the screen | Use **Stop the engine** in Kintline; the engine runs its recovery journal |
+| Turn it off from the app | The **ENABLE SIDEBAR** switch |
+| Stop the engine completely | App → **STOP** |
+| Restore the screen if sidebar isn't visible but screen is narrowed | Use **STOP** in Kintline; the engine runs its recovery journal, if the engine is off, start it and stop again. |
 
 Kintline restores the normal screen by itself:
 
@@ -102,10 +99,10 @@ The engine changes only three things, all undone as above:
 - where the picture is drawn on the panel,
 - the width of the back-swipe area on the edge away from the strip.
 
-It does not touch system files, needs no unlocking, and an uninstall leaves nothing behind.
+It does not touch system files, needs no unlocking (if using temproot exploits), and an uninstall leaves nothing behind.
 
 If the phone loses power while the strip is on, it may boot with the screen narrowed and centred.
-Open Kintline and start the engine with root; its recovery journal restores the display state. The
+Open Kintline and start the engine; its recovery journal restores the display state. The
 app warns you if it detects that the screen is still narrowed.
 
 ---
