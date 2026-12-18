@@ -285,8 +285,10 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
             case "battery": c.addView(Ui.body(this, "Charge percentage. Turns red when low & green when charging.")); break;
             case "notifications": accessOptions(c, "Icons of your notifications, then the latest message. Tap an icon to select it, "
                     + "tap the message to open the app."); break;
-            case "player": accessOptions(c, "Title, cover and controls of whatever is playing, in any app. "
-                    + "Tap to open the app."); break;
+            case "player":
+                accessOptions(c, "Title, cover and controls of whatever is playing. Tap to open the app.");
+                mediaAppsOptions(c);
+                break;
             case "apps": appsOptions(c); break;
             case "tiles": tilesOptions(c); break;
             case "buttons": buttonsOptions(c); break;
@@ -434,8 +436,8 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
                 availableApps.addAll(found);
                 appsLoaded = true;
 
-                // If the Apps options are visible, refresh them once with the new catalogue.
-                if ("apps".equals(selectedBlockId) && options != null) {
+                // Refresh whichever widget's app catalogue is currently visible.
+                if (("apps".equals(selectedBlockId) || "player".equals(selectedBlockId)) && options != null) {
                     fillOptions();
                 }
             });
@@ -466,6 +468,33 @@ public final class CustomizeActivity extends Activity implements PanelService.Ed
                 }
                 if (!checked) now.remove(app[1]);
                 Settings.setApps(this, now);
+                PanelService.refresh(this);
+            });
+            list.addView(cb);
+        }
+    }
+
+    private void mediaAppsOptions(LinearLayout c) {
+        c.addView(Ui.gap(this, 12));
+        c.addView(Ui.body(this, "Media Apps"));
+        c.addView(Ui.body(this, "Select specific apps to show in the sidebar, select none to allow any app to be shown."));
+        LinearLayout list = Ui.column(this);
+        c.addView(list);
+
+        if (!appsLoaded) {
+            list.addView(Ui.mono(this, "LOADING APPS…", 11, Ui.FAINT));
+            return;
+        }
+
+        List<String> chosen = Settings.mediaApps(this);
+        for (String[] app : availableApps) {
+            String label = app[0], pkg = app[1];
+            CheckBox cb = check(label, chosen.contains(pkg));
+            cb.setOnCheckedChangeListener((v, checked) -> {
+                List<String> now = Settings.mediaApps(this);
+                if (checked && !now.contains(pkg)) now.add(pkg);
+                if (!checked) now.remove(pkg);
+                Settings.setMediaApps(this, now);
                 PanelService.refresh(this);
             });
             list.addView(cb);

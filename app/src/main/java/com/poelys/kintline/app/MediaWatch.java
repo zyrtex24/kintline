@@ -50,6 +50,11 @@ final class MediaWatch implements MediaSessionManager.OnActiveSessionsChangedLis
     void start() {
         requested = true;
         tryStart();
+        selectSession();
+    }
+
+    void refreshSelection() {
+        selectSession();
     }
 
     /** Notification-listener access can be granted while the panel service is already running.
@@ -124,7 +129,9 @@ final class MediaWatch implements MediaSessionManager.OnActiveSessionsChangedLis
     /** Prefer active playback; retain the current session if all sessions are paused. */
     private void selectSession() {
         MediaController pick = null;
+        List<String> allowed = Settings.mediaApps(c);
         for (MediaController session : sessions) {
+            if (!allowed.isEmpty() && !allowed.contains(session.getPackageName())) continue;
             PlaybackState state = session.getPlaybackState();
             if (state != null && isPlaying(state)) {
                 pick = session;
@@ -132,11 +139,17 @@ final class MediaWatch implements MediaSessionManager.OnActiveSessionsChangedLis
             }
         }
 
-        if (pick == null && ctl != null && sessions.contains(ctl)) {
+        if (pick == null && ctl != null && sessions.contains(ctl)
+                && (allowed.isEmpty() || allowed.contains(ctl.getPackageName()))) {
             pick = ctl;
         }
-        if (pick == null && !sessions.isEmpty()) {
-            pick = sessions.get(0);
+        if (pick == null) {
+            for (MediaController session : sessions) {
+                if (allowed.isEmpty() || allowed.contains(session.getPackageName())) {
+                    pick = session;
+                    break;
+                }
+            }
         }
         use(pick);
     }

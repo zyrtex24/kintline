@@ -238,7 +238,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
         if (ACTION_REFRESH.equals(a)) {
             loadSettings();
         }
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
     @Override
@@ -355,6 +355,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
         if (renderer.blocks.contains("apps")) loadApps();
         if (renderer.blocks.contains("player") || renderer.buttons.contains("playpause")) mediaWatch.start();
         else mediaWatch.stop();
+        mediaWatch.refreshSelection();
         if (renderer.blocks.contains("tiles")) readTiles();
         File bg = Settings.background(this);
         renderer.setBackground(bg, Settings.backgroundDim(this), Settings.backgroundPosition(this, bg));
@@ -983,7 +984,7 @@ public final class PanelService extends Service implements EngineLink.Listener, 
     private void render() {
         renderQueued = false;
         EngineLink.Geometry g = geo;
-        if (g == null || g.w <= 0 || g.h <= 0 || !link.connected()) return;
+        if (g == null || g.w <= 0 || g.h <= 0 || !g.shiftOn || !link.connected()) return;
         final boolean aod = !g.screenOn && g.aod;
         if (!g.screenOn && !aod) return;
         if (sending.get()) {

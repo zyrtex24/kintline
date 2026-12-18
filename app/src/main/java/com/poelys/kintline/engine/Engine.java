@@ -1303,7 +1303,9 @@ final class Engine implements Link.Handler, TouchReader.Sink, ImeWatcher.Callbac
                     drawPanel();
                 }
             }
-            if (conf.enabled && conf.isConfigured()) enable();
+            if (conf.enabled && conf.isConfigured()) {
+                enable();
+            }
             if (imeVisible) setStretched(Conf.KEYBOARD_FULL.equals(conf.keyboard));
         });
     }

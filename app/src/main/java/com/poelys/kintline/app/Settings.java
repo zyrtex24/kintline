@@ -373,6 +373,20 @@ public final class Settings {
         return out;
     }
 
+    // ---------------------------------------------------------------- miscellaneous
+
+    /** Empty means every media app is eligible. */
+    static List<String> mediaApps(Context c) {
+        String raw = prefs(c).getString("media_apps", "");
+        List<String> out = new ArrayList<>();
+        if (!raw.isEmpty()) for (String pkg : raw.split(",")) if (!pkg.isEmpty()) out.add(pkg);
+        return out;
+    }
+
+    static void setMediaApps(Context c, List<String> apps) {
+        prefs(c).edit().putString("media_apps", String.join(",", apps)).apply();
+    }
+
     /** Flash the sidebar when a message comes in. */
     public static boolean flashMessages(Context c) {
         return prefs(c).getBoolean("flash", true);
